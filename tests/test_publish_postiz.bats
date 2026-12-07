@@ -113,7 +113,13 @@ teardown() {
   grep -q -- "--draft" "$TMP/postiz-args.log" || grep -q "draft" "$TMP/postiz-args.log"
 }
 
+seasoned() {
+  jq '.runs_history = 7' "$SLIDESHOW_BRANDS_ROOT/acme/config.json" > "$TMP/cfg.json"
+  mv "$TMP/cfg.json" "$SLIDESHOW_BRANDS_ROOT/acme/config.json"
+}
+
 @test "publish_postiz.sh autopilot mode requires explicit flag" {
+  seasoned
   MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --mode autopilot --posts "$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04/"
   [ "$status" -eq 0 ]
   ! grep -q -- "--draft" "$TMP/postiz-args.log"
@@ -244,6 +250,7 @@ JSON
   "scheduled_for": "2026-06-15T14:00:00Z"
 }
 JSON
+  seasoned
   MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --mode autopilot --posts "$POSTS/"
   [ "$status" -eq 0 ]
   grep -q -- "-s 2026-06-15T14:00:00Z" "$TMP/postiz-args.log"
@@ -344,4 +351,65 @@ JSON
   grep -q "post-02.json" "$POSTS/publish-log.json"
   grep -q '"status":"failed"' "$POSTS/publish-log.json"
   grep -q '"status":"ok"' "$POSTS/publish-log.json"
+}
+
+@test "publish_postiz.sh refuses autopilot below 7 runs of history" {
+  MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --mode autopilot --posts "$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04/"
+  [ "$status" -eq 1 ]
+  [[ "$output" =~ "autopilot refused" ]]
+  [ ! -f "$TMP/postiz-args.log" ]
+}
+
+@test "publish_postiz.sh refuses autopilot from config.mode below 7 runs" {
+  jq '.mode = "autopilot" | .runs_history = 6' "$SLIDESHOW_BRANDS_ROOT/acme/config.json" > "$TMP/c.json"
+  mv "$TMP/c.json" "$SLIDESHOW_BRANDS_ROOT/acme/config.json"
+  MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --posts "$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04/"
+  [ "$status" -eq 1 ]
+  [ ! -f "$TMP/postiz-args.log" ]
+}
+
+@test "publish_postiz.sh --i-know-autopilot-is-ungated overrides the gate with a WARN" {
+  MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --mode autopilot --i-know-autopilot-is-ungated --posts "$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04/"
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "WARN" ]]
+  grep -q "schedule" "$TMP/postiz-args.log"
+}
+
+@test "publish_postiz.sh caption with escaped quote and newline round-trips" {
+  POSTS="$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04"
+  cat > "$POSTS/post-01.json" <<'JSON'
+{"caption": "she said \"ship it\"\nthen we did", "images": [], "platforms": ["linkedin"]}
+JSON
+  cat > "$TMP/postiz" <<'SH'
+#!/usr/bin/env bash
+# capture the -c argument exactly
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-c" ]; then printf '%s' "$2" > "${TMP}/caption.txt"; fi
+  shift
+done
+echo '{"id":"x","note":"quote \" and \\ backslash"}'
+SH
+  chmod +x "$TMP/postiz"
+  run ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
+  [ "$status" -eq 0 ]
+  expected="$(printf 'she said "ship it"\nthen we did')"
+  [ "$(cat "$TMP/caption.txt")" = "$expected" ]
+  jq -e . "$POSTS/publish-log.json" >/dev/null
+  [ "$(jq -r '.posts[0].status' "$POSTS/publish-log.json")" = "ok" ]
+}
+
+@test "publish_postiz.sh failure output with quotes and control chars still yields valid JSON" {
+  POSTS="$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04"
+  cat > "$TMP/postiz" <<'SH'
+#!/usr/bin/env bash
+case "$1" in
+  upload) echo "File uploaded successfully!"; echo '{"path":"https://x/y.png"}' ;;
+  *) printf 'boom "quoted" \\ back\ttab\n' >&2; exit 1 ;;
+esac
+SH
+  chmod +x "$TMP/postiz"
+  run ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
+  [ "$status" -eq 21 ]
+  jq -e . "$POSTS/publish-log.json" >/dev/null
+  jq -e '.posts[0].error | contains("\"quoted\"")' "$POSTS/publish-log.json" >/dev/null
 }
