@@ -54,10 +54,8 @@ def _read(path: str) -> str:
 def _resolve_brands_root(brands_root: Optional[str]) -> str:
     if brands_root:
         return brands_root
-    env = os.environ.get("BRANDS_ROOT")
-    if env:
-        return env
-    return os.path.expanduser("~/Documents/GitHub/slideshow-brands")
+    from lib.brands_root import resolve_brands_root
+    return resolve_brands_root()
 
 
 def _gather_deliverables(brand_dir: str) -> list[tuple[str, str]]:

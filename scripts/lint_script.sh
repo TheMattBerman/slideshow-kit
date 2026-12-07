@@ -14,7 +14,7 @@ Usage: lint_script.sh <script-path> [--brand <slug>] [--brands-root <path>]
 
   <script-path>   path to the script file to lint
   --brand         optional brand slug; loads brand-voice.md ## Avoid section
-  --brands-root   root for brand workspaces (default: $BRANDS_ROOT or ~/Documents/GitHub/slideshow-brands)
+  --brands-root   root for brand workspaces (default: $SLIDESHOW_BRANDS_ROOT, global config, or ./brands)
 EOF
   exit 2
 }
@@ -23,7 +23,8 @@ EOF
 
 SCRIPT_PATH="$1"; shift || true
 BRAND=""
-BRANDS_ROOT="${BRANDS_ROOT:-$HOME/Documents/GitHub/slideshow-brands}"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/_resolve_brands_root.sh"  # sets BRANDS_ROOT (flag below wins)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

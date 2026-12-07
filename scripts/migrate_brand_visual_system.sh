@@ -14,7 +14,7 @@ usage() {
 Usage: migrate_brand_visual_system.sh --brand <slug> [--brands-root <path>] [--dry-run] [--force]
 
   --brand        brand slug (required)
-  --brands-root  root for brand workspaces (default: $BRANDS_ROOT or ~/Documents/GitHub/slideshow-brands)
+  --brands-root  root for brand workspaces (default: $SLIDESHOW_BRANDS_ROOT, global config, or ./brands)
   --dry-run      print converted output to stdout, do not write
   --force        overwrite existing .bak without prompting
 EOF
@@ -22,7 +22,8 @@ EOF
 }
 
 BRAND=""
-BRANDS_ROOT="${BRANDS_ROOT:-$HOME/Documents/GitHub/slideshow-brands}"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/_resolve_brands_root.sh"  # sets BRANDS_ROOT (flag below wins)
 DRY_RUN=0
 FORCE=0
 

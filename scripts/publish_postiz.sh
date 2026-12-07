@@ -50,7 +50,8 @@ if [ -z "$BRAND" ] || [ -z "$POSTS_DIR" ]; then
   usage
 fi
 
-BRANDS_ROOT="${SLIDESHOW_BRANDS_ROOT:-./brands}"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/_resolve_brands_root.sh"
 BRAND_DIR="$BRANDS_ROOT/$BRAND"
 CONFIG="$BRAND_DIR/config.json"
 

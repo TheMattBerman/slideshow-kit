@@ -124,12 +124,8 @@ def _read_brand_design(run_dir: str, brand: str) -> str:
             with open(value, encoding="utf-8") as f:
                 return f.read()
 
-    roots = [
-        os.environ.get("SLIDESHOW_BRANDS_ROOT", ""),
-        os.environ.get("BRANDS_ROOT", ""),
-        os.path.join(os.path.expanduser("~"), ".clawd", "brands"),
-        os.path.join(os.path.expanduser("~"), "Documents", "GitHub", "slideshow-brands"),
-    ]
+    from lib.brands_root import resolve_brands_root
+    roots = [resolve_brands_root()]
     for root in roots:
         if not root:
             continue

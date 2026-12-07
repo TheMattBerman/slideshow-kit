@@ -29,7 +29,8 @@ OUTPUT_DIR=""
 MODE="interactive"
 COUNT="7"
 DRY_RUN=0
-BRANDS_ROOT="${BRANDS_ROOT:-$HOME/Documents/GitHub/slideshow-brands}"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/../../../scripts/_resolve_brands_root.sh"  # sets BRANDS_ROOT (flag below wins)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
