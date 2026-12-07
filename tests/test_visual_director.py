@@ -262,3 +262,127 @@ def test_parse_response_content_requires_one_entry_per_slide():
             '[{"slide_idx": 0, "visual": "hook scene", "rationale": ""}]',
             parsed,
         )
+
+
+# --- v0.9.0: Responses API with strict json_schema on gpt-5.6 ---------------
+
+
+def _walk_objects(schema):
+    if isinstance(schema, dict):
+        if schema.get("type") == "object":
+            yield schema
+        for v in schema.values():
+            yield from _walk_objects(v)
+    elif isinstance(schema, list):
+        for v in schema:
+            yield from _walk_objects(v)
+
+
+def test_responses_payload_is_strict_schema_on_gpt_56():
+    from lib import visual_director as vd
+
+    payload = vd.build_responses_payload("sys", "user", vd.DEFAULT_TEXT_MODEL)
+    assert vd.DEFAULT_TEXT_MODEL == "gpt-5.6"
+    assert payload["model"] == "gpt-5.6"
+    assert payload["reasoning"] == {"effort": "low"}
+    fmt = payload["text"]["format"]
+    assert fmt["type"] == "json_schema"
+    assert fmt["strict"] is True
+    objects = list(_walk_objects(fmt["schema"]))
+    assert objects
+    for obj in objects:
+        assert obj["additionalProperties"] is False
+        assert sorted(obj["required"]) == sorted(obj["properties"])
+    assert vd.API_URL.endswith("/v1/responses")
+
+
+def test_call_openai_posts_to_responses_and_reads_output_text(monkeypatch):
+    import io
+    import json as _json
+    from lib import visual_director as vd
+
+    seen = {}
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout=None, context=None):
+        seen["url"] = req.full_url
+        seen["body"] = _json.loads(req.data)
+        return Resp(_json.dumps({"output": [{"type": "message", "content": [
+            {"type": "output_text", "text": '{"slides": []}'}]}]}).encode())
+
+    monkeypatch.setattr(vd, "urlopen", fake_urlopen)
+    text = vd._call_openai("sys", "user", "sk-test", "gpt-5.6")
+    assert text == '{"slides": []}'
+    assert seen["url"] == "https://api.openai.com/v1/responses"
+    assert seen["body"]["model"] == "gpt-5.6"
+
+
+def test_call_openai_surfaces_http_error_body(monkeypatch):
+    import io
+    from email.message import Message
+    from urllib.error import HTTPError
+    import pytest
+    from lib import visual_director as vd
+
+    def fake_urlopen(req, timeout=None, context=None):
+        raise HTTPError(req.full_url, 400, "Bad Request", Message(),
+                        io.BytesIO(b'{"error":{"message":"invalid schema"}}'))
+
+    monkeypatch.setattr(vd, "urlopen", fake_urlopen)
+    with pytest.raises(ValueError, match="invalid schema"):
+        vd._call_openai("sys", "user", "sk-test", "gpt-5.6")
+
+
+def test_parse_accepts_strict_object_wrapper():
+    from lib import visual_director as vd
+
+    data = vd._parse_response_content(
+        '{"slides": [{"slide_idx": 0, "visual": "v", "tone": "calm", "rationale": "r"}]}',
+        [("HOOK", "h", "")],
+    )
+    assert data[0]["visual"] == "v"
+    assert data[0]["tone"] == "calm"
+
+
+def test_parse_no_longer_strips_code_fences():
+    import pytest
+    from lib import visual_director as vd
+
+    with pytest.raises(ValueError, match="not valid JSON"):
+        vd._parse_response_content(
+            '```json\n[{"slide_idx": 0, "visual": "v", "rationale": ""}]\n```',
+            [("HOOK", "h", "")],
+        )
+
+
+def test_direct_scenes_makes_exactly_one_call_on_bad_json(monkeypatch):
+    import pytest
+    from lib import visual_director as vd
+
+    calls = []
+
+    def fake_call(*a, **k):
+        calls.append(a)
+        return "not json"
+
+    monkeypatch.setattr(vd, "_call_openai", fake_call)
+    with pytest.raises(ValueError):
+        vd.direct_scenes(parsed_slides=[("HOOK", "h", "")], brand_design="d", api_key="sk-test")
+    assert len(calls) == 1
+
+
+def test_scene_direction_matches_detects_stale_cache():
+    from lib.visual_director import SceneBrief, SceneDirection, scene_direction_matches
+
+    sd = SceneDirection(slides=[SceneBrief("HOOK", "a", "x"), SceneBrief("CTA", "b", "y")],
+                        source="stage_3")
+    assert scene_direction_matches(sd, ["HOOK", "CTA"])
+    assert scene_direction_matches(sd, ["hook", "cta"])
+    assert not scene_direction_matches(sd, ["HOOK", "ITEM", "CTA"])
+    assert not scene_direction_matches(sd, ["HOOK", "ITEM"])
