@@ -30,8 +30,8 @@ teardown() { rm -rf "$TMP"; }
   [ ! -f "$GOLDEN_DEST/social_native-slide-01-1080x1350.rejected-1.png" ]
   [ -f "$GOLDEN_DEST/prompts.json" ]
   [ -f "$GOLDEN_DEST/qa-results.json" ]
-  ! grep -q "started_at\|ended_at\|duration_s\|usage" "$GOLDEN_DEST/output-log.json"
-  ! grep -q "$TMP" "$GOLDEN_DEST/output-log.json"
+  if grep -q "started_at\|ended_at\|duration_s\|usage" "$GOLDEN_DEST/output-log.json"; then false; fi
+  if grep -q "$TMP" "$GOLDEN_DEST/output-log.json"; then false; fi
   [ "$(jq -r '.slide_results[0].output_path' "$GOLDEN_DEST/output-log.json")" = "social_native-slide-01-1080x1350.png" ]
 }
 

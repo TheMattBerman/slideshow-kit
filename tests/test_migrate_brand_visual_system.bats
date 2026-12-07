@@ -78,7 +78,7 @@ teardown() {
       --brand test-brand --brands-root "$TMP/brands" --force
 
   [ "$status" -eq 0 ]
-  ! grep -q "old backup" "$TMP/brands/test-brand/visual-system.md.bak"
+  if grep -q "old backup" "$TMP/brands/test-brand/visual-system.md.bak"; then false; fi
 }
 
 @test "migrate: idempotent on second run" {

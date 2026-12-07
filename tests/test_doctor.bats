@@ -90,7 +90,7 @@ JSON
 {"brand":"old-autopilot","mode":"autopilot","runs_history":42,"postiz":{"integration_ids":["x"]},"checkin":{"channel":"agent","timeout_minutes":30,"telegram_chat_id":null},"formats":["branded"],"lookback_days":7,"posts_per_day":1,"created_on":"2026-04-01"}
 JSON
   run ./doctor.sh
-  ! grep -q "old-autopilot.*autopilot.*runs of history" <<< "$output"
+  if grep -q "old-autopilot.*autopilot.*runs of history" <<< "$output"; then false; fi
 }
 
 @test "doctor.sh does NOT warn when brand is in draft mode regardless of runs_history" {
@@ -104,7 +104,7 @@ JSON
 {"brand":"draft-newbie","mode":"draft","runs_history":0,"postiz":{"integration_ids":["x"]},"checkin":{"channel":"agent","timeout_minutes":30,"telegram_chat_id":null},"formats":["branded"],"lookback_days":7,"posts_per_day":1,"created_on":"2026-05-04"}
 JSON
   run ./doctor.sh
-  ! grep -q "draft-newbie.*autopilot.*runs of history" <<< "$output"
+  if grep -q "draft-newbie.*autopilot.*runs of history" <<< "$output"; then false; fi
 }
 
 @test "doctor.sh warns when a brand has no styles/ dir" {

@@ -74,7 +74,7 @@ teardown() { rm -rf "$TEST_HOME"; }
   echo "custom voice" > "$B/brand-voice.md"
   run ./scripts/init_brand.sh testbrand --force --reset-dna
   [ "$status" -eq 0 ]
-  ! grep -q "^custom voice$" "$B/brand-voice.md"
+  if grep -q "^custom voice$" "$B/brand-voice.md"; then false; fi
   grep -q "brand: testbrand" "$B/brand-voice.md"
   backup="$(find "$B/.backup" -name brand-voice.md | head -n1)"
   [ -n "$backup" ]

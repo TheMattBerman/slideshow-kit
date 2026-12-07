@@ -116,7 +116,7 @@ teardown() {
   [ -f "$HOME/.claude/skills/slideshow-kit/SKILL.md" ]
   [ -f "$HOME/.claude/skills/slideshow-kit/scripts/init_brand.sh" ]
   [ ! -d "$HOME/.claude/skills/slideshow-kit/.git" ]
-  ! ls -d "$HOME/.claude/skills/slideshow-kit".tmp.* 2>/dev/null
+  if ls -d "$HOME/.claude/skills/slideshow-kit".tmp.* 2>/dev/null; then false; fi
 }
 
 @test "install.sh rejects unknown flags" {

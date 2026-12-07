@@ -79,14 +79,14 @@ teardown() {
 @test "send_telegram.sh keeps the bot token out of curl argv" {
   MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "hi"
   [ "$status" -eq 0 ]
-  ! grep -q "test-token-1234" "$TMP/curl-args.log"
+  if grep -q "test-token-1234" "$TMP/curl-args.log"; then false; fi
   grep -q "bottest-token-1234/sendMessage" "$TMP/curl-config.log"
 }
 
 @test "send_telegram.sh sends plain text by default (no parse_mode)" {
   MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "snake_case and *stars*"
   [ "$status" -eq 0 ]
-  ! grep -q "parse_mode" "$TMP/curl-args.log"
+  if grep -q "parse_mode" "$TMP/curl-args.log"; then false; fi
   MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "x" --parse-mode HTML
   grep -q "parse_mode=HTML" "$TMP/curl-args.log"
 }

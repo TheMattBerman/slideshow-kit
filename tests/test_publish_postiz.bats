@@ -122,7 +122,7 @@ seasoned() {
   seasoned
   MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --mode autopilot --posts "$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-05-04/"
   [ "$status" -eq 0 ]
-  ! grep -q -- "--draft" "$TMP/postiz-args.log"
+  if grep -q -- "--draft" "$TMP/postiz-args.log"; then false; fi
 }
 
 @test "publish_postiz.sh emits one post per JSON file in posts dir" {
@@ -221,8 +221,8 @@ JSON
 JSON
   MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
   [ "$status" -eq 0 ]
-  ! grep -q "postiz upload" "$TMP/postiz-args.log"
-  ! grep -qE "(^| )-m( |$)" "$TMP/postiz-args.log"
+  if grep -q "postiz upload" "$TMP/postiz-args.log"; then false; fi
+  if grep -qE "(^| )-m( |$)" "$TMP/postiz-args.log"; then false; fi
 }
 
 @test "publish_postiz.sh omits -m when images[] is empty array" {
@@ -236,8 +236,8 @@ JSON
 JSON
   MOCK_POSTIZ_MODE=ok run ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
   [ "$status" -eq 0 ]
-  ! grep -q "postiz upload" "$TMP/postiz-args.log"
-  ! grep -qE "(^| )-m( |$)" "$TMP/postiz-args.log"
+  if grep -q "postiz upload" "$TMP/postiz-args.log"; then false; fi
+  if grep -qE "(^| )-m( |$)" "$TMP/postiz-args.log"; then false; fi
 }
 
 @test "publish_postiz.sh honors scheduled_for in autopilot mode" {
@@ -300,7 +300,7 @@ JSON
   MOCK_POSTIZ_MODE=ok run --separate-stderr ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
   [ "$status" -eq 0 ]
   grep -qE -- "-s 20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z" "$TMP/postiz-args.log"
-  ! grep -q -- "-s not-a-date" "$TMP/postiz-args.log"
+  if grep -q -- "-s not-a-date" "$TMP/postiz-args.log"; then false; fi
   printf '%s' "$stderr" | grep -q "WARN"
 }
 
@@ -317,7 +317,7 @@ JSON
 JSON
   MOCK_POSTIZ_MODE=upload_fail run ./scripts/publish_postiz.sh --brand acme --posts "$POSTS/"
   [ "$status" -eq 21 ]
-  ! grep -q "posts:create" "$TMP/postiz-args.log"
+  if grep -q "posts:create" "$TMP/postiz-args.log"; then false; fi
   [ -f "$POSTS/publish-log.json" ]
   grep -q '"status":"failed"' "$POSTS/publish-log.json"
   grep -qi 'upload' "$POSTS/publish-log.json"
