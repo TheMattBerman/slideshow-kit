@@ -1,39 +1,77 @@
 #!/usr/bin/env bash
+# Remove slideshow-kit skill installs. Brand workspaces are kept unless
+# --purge-brands is passed. Compatible with macOS bash 3.2.
 set -euo pipefail
 
+KIT_NAME="slideshow-kit"
+TARGET_BASE="$HOME/.claude/skills"
+CODEX=0
+LEGACY=0
 YES=0
 PURGE_BRANDS=0
-for arg in "$@"; do
-  case "$arg" in
-    --yes) YES=1 ;;
-    --purge-brands) PURGE_BRANDS=1 ;;
-    *) echo "unknown flag: $arg" >&2; exit 2 ;;
+
+usage() {
+  cat <<USAGE
+Usage: $0 [--target PATH] [--codex] [--legacy] [--yes] [--purge-brands] [--help]
+
+Options:
+  --target PATH    Skills directory to remove from (default: ~/.claude/skills)
+  --codex          Also remove from \${CODEX_HOME:-~/.codex}/skills
+  --legacy         Also remove old installs from ~/.clawd/skills and
+                   \$OPENCLAW_HOME/skills (pre-0.9 installer locations)
+  --yes            Do not ask for confirmation
+  --purge-brands   Also delete the resolved brands root (DESTRUCTIVE)
+USAGE
+}
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target)
+      [ $# -ge 2 ] || { echo "[FAIL] --target needs a path" >&2; exit 2; }
+      TARGET_BASE="$2"; shift 2 ;;
+    --codex) CODEX=1; shift ;;
+    --legacy) LEGACY=1; shift ;;
+    --yes) YES=1; shift ;;
+    --purge-brands) PURGE_BRANDS=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "unknown flag: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
-KIT_NAME="slideshow-kit"
-
-declare -a TARGETS=(
-  "$HOME/.claude/skills/$KIT_NAME"
-  "$HOME/.codex/skills/$KIT_NAME"
-  "$HOME/.clawd/skills/$KIT_NAME"
-)
-[ -n "${OPENCLAW_HOME:-}" ] && TARGETS+=("$OPENCLAW_HOME/skills/$KIT_NAME")
-[ -n "${HERMES_PLUGIN_PATH:-}" ] && TARGETS+=("$HERMES_PLUGIN_PATH/$KIT_NAME")
-
-if [ "$YES" -ne 1 ]; then
-  echo "Will remove:"
-  for t in "${TARGETS[@]}"; do [ -d "$t" ] && echo "  $t"; done
-  read -rp "Continue? [y/N] " ans
-  [[ "$ans" == "y" || "$ans" == "Y" ]] || exit 0
+TARGETS="${TARGET_BASE%/}/$KIT_NAME"
+if [ "$CODEX" -eq 1 ]; then
+  TARGETS="$TARGETS
+${CODEX_HOME:-$HOME/.codex}/skills/$KIT_NAME"
+fi
+if [ "$LEGACY" -eq 1 ]; then
+  TARGETS="$TARGETS
+$HOME/.clawd/skills/$KIT_NAME"
+  if [ -n "${OPENCLAW_HOME:-}" ]; then
+    TARGETS="$TARGETS
+$OPENCLAW_HOME/skills/$KIT_NAME"
+  fi
 fi
 
-for t in "${TARGETS[@]}"; do
+OLD_IFS="$IFS"
+IFS='
+'
+if [ "$YES" -ne 1 ]; then
+  echo "Will remove:"
+  for t in $TARGETS; do [ -d "$t" ] && echo "  $t"; done
+  IFS="$OLD_IFS"
+  read -rp "Continue? [y/N] " ans
+  [ "$ans" = "y" ] || [ "$ans" = "Y" ] || exit 0
+  IFS='
+'
+fi
+
+for t in $TARGETS; do
   if [ -d "$t" ]; then
     rm -rf "$t"
     echo "[PASS] removed $t"
   fi
 done
+IFS="$OLD_IFS"
 
 if [ "$PURGE_BRANDS" -eq 1 ]; then
   # shellcheck disable=SC1091

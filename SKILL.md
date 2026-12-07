@@ -1,13 +1,6 @@
 ---
 name: slideshow-kit
 description: "Daily brand-DNA-driven social autopilot kit. Use when the user wants to generate branded or social-native carousels for LinkedIn, Instagram, TikTok, X, or Threads from a brand's voice, perspective, and visual system. Triggers on requests like 'generate a carousel', 'make slides for [brand]', 'turn this trend into a post', 'run my daily content loop', or 'onboard a new brand'. Do NOT use for: writing single tweets or LinkedIn posts (use matt-linkedin or x-thread skills), generating ads (use ad-creative or stealads), or any task that doesn't involve multi-slide carousel output."
-metadata:
-  openclaw:
-    emoji: "📱"
-    user-invocable: true
-    primaryEnv: "claude-code,codex,openclaw,hermes"
-    requires:
-      - last30
 ---
 
 # Slideshow Kit

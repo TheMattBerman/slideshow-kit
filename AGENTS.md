@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This file provides cross-agent system-prompt context. Every supported agent (Claude Code, Codex, OpenClaw, Hermes) reads this when slideshow-kit is loaded.
+This file provides cross-agent system-prompt context. Claude Code, Codex, and any agent that reads SKILL.md skills read this when slideshow-kit is loaded.
 
 ## What this kit does
 
@@ -16,16 +16,16 @@ Composes brand-DNA-driven carousel generation with optional daily-loop orchestra
 
 ## Cross-agent invocation
 
-When this kit's daily-loop workflow says "invoke last30 skill," each agent uses its native skill mechanism:
+When the daily-loop workflow says to invoke a trend skill (for example `last30`, if one is available), each agent uses its native skill mechanism:
 - Claude Code: `Skill` tool
 - Codex: skill invocation per Codex docs
-- OpenClaw: skill ref in workflow
-- Hermes: plugin call
+- Other agents: whatever loads SKILL.md skills for that host
 
 ## Conventions
 
 - All bash: `set -euo pipefail`
 - Paths: forward slashes only
 - Dates: ISO 8601 (`YYYY-MM-DD`)
-- Brand workspaces: external to kit at `~/.clawd/brands/<slug>/`
-- Logs: per-run dir at `~/.clawd/brands/<slug>/runs/<date>/`
+- Brand workspaces: `$SLIDESHOW_BRANDS_ROOT/<slug>/` (see `references/brand-management.md` for the resolution order)
+- Logs: per-run dir at `$SLIDESHOW_BRANDS_ROOT/<slug>/runs/<date>/`
+- Global config: `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json`

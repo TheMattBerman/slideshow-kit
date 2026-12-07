@@ -1,6 +1,6 @@
 # Workflow: Daily Loop
 
-> **Audience:** the host agent (Claude Code, Codex, OpenClaw, Hermes). Not user-invocable. Triggered by cron or by the user saying "run today's slideshow loop for <brand>".
+> **Audience:** the host agent (Claude Code, Codex, or another SKILL.md-aware agent). Not user-invocable. Triggered by cron or by the user saying "run today's slideshow loop for <brand>".
 
 End-to-end orchestrator: trends → check-in → brand DNA lens → carousels → publish → log. Composes external skills (`last30`) and internal skills (`styled-carousel`) via the host's skill mechanism. Telegram and postiz are independent failure domains.
 
@@ -8,7 +8,7 @@ End-to-end orchestrator: trends → check-in → brand DNA lens → carousels �
 
 - `--brand <slug>` flag (preferred)
 - `$SLIDESHOW_BRAND` env var (fallback)
-- `default_brand` in `~/.clawd/slideshow-kit/config.json` (last resort)
+- `default_brand` in `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json` (last resort)
 
 If none resolve: error `no brand resolved: pass --brand or set a default`.
 
@@ -37,9 +37,8 @@ If gate passes, continue.
 
 Use the host's skill-invocation mechanism (do NOT shell out). The exact API depends on host:
 
-- Claude Code / Codex: invoke `last30` (or `last30days`) with `pillars` (extracted from `brand-perspective.md` § Pillars) and `lookback_days` (from `config.json`).
-- OpenClaw: same, via `openclaw skills run last30 ...`.
-- Hermes: via the Hermes skill router.
+- If a trend skill such as `last30` (or `last30days`) is available, invoke it with `pillars` (extracted from `brand-perspective.md` § Pillars) and `lookback_days` (from `config.json`). Claude Code uses the `Skill` tool; Codex uses its native skill invocation.
+- If no trend skill is available, ask the operator for 3-5 topics (or skip to evergreen concepts) and write them in the same `trends.json` shape.
 
 Capture the skill output to `$RUNS_DIR/trends.json`. Expected schema (the kit's evals fixture documents this):
 

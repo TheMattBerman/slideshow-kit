@@ -34,14 +34,35 @@ teardown() { rm -rf "$TEST_HOME"; }
   [[ "$output" =~ "matt" ]]
 }
 
-@test "doctor.sh checks for ImageMagick (magick or convert)" {
-    run grep -E "command -v (magick|convert)" doctor.sh
-    [ "$status" -eq 0 ]
+@test "doctor.sh no longer checks for ImageMagick (anchor-chain was removed)" {
+  run grep -Ei "imagemagick|anchor-chain" doctor.sh
+  [ "$status" -ne 0 ]
 }
 
-@test "doctor.sh mentions imagemagick install hint" {
-    run grep -E "brew install imagemagick" doctor.sh
-    [ "$status" -eq 0 ]
+@test "doctor.sh checks python, PyYAML and jq and prints model defaults" {
+  mkdir -p "$HOME/.claude/skills/slideshow-kit"
+  run ./doctor.sh
+  [[ "$output" =~ "PyYAML importable" ]]
+  [[ "$output" =~ "jq:" ]]
+  [[ "$output" =~ "standard=gpt-image-2.6-flare (default), premium=gpt-image-2.6-sunburst" ]]
+  [[ "$output" =~ "[WARN] OPENAI_API_KEY missing" ]]
+}
+
+@test "doctor.sh WARNs when the brands root is cwd-relative" {
+  mkdir -p "$HOME/.claude/skills/slideshow-kit"
+  unset SLIDESHOW_BRANDS_ROOT BRANDS_ROOT
+  run ./doctor.sh
+  [[ "$output" =~ "brands root is cwd-relative" ]]
+  export SLIDESHOW_BRANDS_ROOT="$TEST_HOME/brands"
+  run ./doctor.sh
+  [[ ! "$output" =~ "cwd-relative" ]]
+}
+
+@test "doctor.sh detects a Codex install" {
+  mkdir -p "$HOME/.codex/skills/slideshow-kit"
+  run ./doctor.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "installed: $HOME/.codex/skills/slideshow-kit" ]]
 }
 
 @test "doctor.sh WARNs when brand is autopilot with runs_history < 7" {

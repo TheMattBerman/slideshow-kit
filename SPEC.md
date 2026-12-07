@@ -55,13 +55,11 @@ Outputs:
 
 ## Cross-agent install contract
 
-`install.sh` succeeds when at least one agent path is detected. Targets:
-- `~/.claude/skills/`
-- `~/.codex/skills/`
-- OpenClaw config dir (`~/.clawd/skills/` or `$OPENCLAW_HOME/skills/`)
-- Hermes plugin dir (`$HERMES_PLUGIN_PATH` if set)
+`install.sh` copies the kit into one or more skills directories:
+- `--target PATH` (default `~/.claude/skills/`, created if missing)
+- `--codex` adds `${CODEX_HOME:-~/.codex}/skills/`
 
-If zero detected, prints a clear error and exits 1.
+The copy lands in `<target>/slideshow-kit.tmp.<pid>` first (rsync with excludes, or `cp -R` when rsync is missing) and is moved into place only after it succeeds. `--dry-run` prints the plan and copies nothing. `--with-postiz` is the only path that calls npm. The installer scaffolds `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json` with `kit_version` from `VERSION`. Missing python3/jq/PyYAML are WARNs; `--no-deps-check` skips them.
 
 ## Doctor contract
 

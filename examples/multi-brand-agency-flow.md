@@ -35,13 +35,13 @@ After setup:
 
 ## Daily ops
 
-> Note: `run-daily-loop.sh` is the operator-provided host wrapper that invokes the daily-loop workflow against your agent CLI. The kit ships the workflow markdown only; you author the wrapper for your host. See `workflows/daily-loop.md` for the wrapper contract.
+> Note: the kit ships the daily loop as a workflow (`workflows/daily-loop.md`), not a script. Cron starts your agent CLI with a prompt such as "run today's slideshow loop for <brand>". `my-agent-daily.sh` below is a placeholder for the wrapper you write for your host (for example `claude -p` or `codex exec`).
 
 ### Single cron, sequential brands
 
 ```cron
 # crontab
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && for b in acme widget-co the-pet-pantry; do SLIDESHOW_BRAND=$b ./scripts/run-daily-loop.sh; done >> ~/.clawd/agency-cron.log 2>&1
+0 9 * * * cd ~/Documents/GitHub/slideshow-kit && for b in acme widget-co the-pet-pantry; do SLIDESHOW_BRAND=$b ~/bin/my-agent-daily.sh; done >> ~/slideshow-brands/agency-cron.log 2>&1
 ```
 
 What happens at 9am:

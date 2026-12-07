@@ -13,7 +13,7 @@ When the daily loop calls which skill, and why. Read this if you're modifying `w
 The daily loop is itself a skill-kit. It composes other skills via the **host agent's skill-invocation mechanism**, not via shell wrappers. Rationale (per spec §7.4):
 
 - A wrapper script wouldn't be portable across hosts.
-- Each host (Claude Code, Codex, OpenClaw, Hermes) has its own invocation API.
+- Each host (Claude Code, Codex, other SKILL.md-aware agents) has its own invocation API.
 - Agents already know how to invoke skills — let the host do what it's designed to do.
 
 The two exceptions where the kit DOES shell out:

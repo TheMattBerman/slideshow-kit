@@ -2,7 +2,7 @@
 
 **A daily brand-DNA-driven carousel engine that turns trend signal, point of view, and reusable visual styles into publishable social slideshow packs.**
 
-Built for Claude Code, Codex, OpenClaw, Hermes, and any agent workflow that can read skills.
+Built for Claude Code and Codex, and works with any agent that reads SKILL.md skills.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Agent Ready](https://img.shields.io/badge/Agent-ready-6D28D9)](#skills)
@@ -101,7 +101,7 @@ That is what makes the workflow recoverable. If a render partially fails, you ca
 4. **Visuals are directed before render** - Scene direction happens at script time, so the image is part of the story, not a decorative afterthought.
 5. **Styles are reusable assets** - Each brand can keep named styles under `styles/<name>/`, with `DESIGN.md`, refs, and optional word-cap overrides.
 6. **QA is built into the path** - Voice lint, format lint, save filter, prompt logs, and partial-render accounting all happen before the operator ships.
-7. **Agent-native, not platform-locked** - Works through Claude Code, Codex, OpenClaw, Hermes, or a plain local checkout.
+7. **Agent-native, not platform-locked** - Works through Claude Code, Codex, any SKILL.md-aware agent, or a plain local checkout.
 
 ---
 
@@ -215,12 +215,7 @@ cd slideshow-kit
 ./install.sh
 ```
 
-`install.sh` detects installed agents and installs the kit where it can:
-
-- `~/.claude/skills/`
-- `~/.codex/skills/`
-- `~/.clawd/skills/`
-- Hermes plugin paths when configured
+`install.sh` copies the kit to `~/.claude/skills/slideshow-kit` (created if missing). Add `--codex` to also install into `${CODEX_HOME:-~/.codex}/skills`, or `--target PATH` for any other agent's skills directory.
 
 ### 2. Check Your Environment
 

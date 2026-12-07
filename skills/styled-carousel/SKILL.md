@@ -1,13 +1,6 @@
 ---
 name: styled-carousel
-description: "Generate carousels using a named style preset. Reads the brand's visual-system.md (brand layer) and styles/<name>/DESIGN.md (style layer), merges tokens kit -> brand -> style, loads visual references from styles/<name>/refs/, and generates each slide via gpt-image-2. Outputs flat-named PNGs with style baked into the filename. Use when generating any carousel for any brand. Do NOT use for: single-image generation, video, ad copy, or any non-carousel output format."
-metadata:
-  openclaw:
-    emoji: "🎨"
-    user-invocable: true
-    primaryEnv: "claude-code,codex,openclaw,hermes"
-    requires:
-      - slideshow-kit
+description: "Generate carousels using a named style preset. Reads the brand's visual-system.md (brand layer) and styles/<name>/DESIGN.md (style layer), merges tokens kit -> brand -> style, loads visual references from styles/<name>/refs/, and generates each slide via OpenAI GPT Image (gpt-image-2.6-flare by default). Outputs flat-named PNGs with style baked into the filename. Use when generating any carousel for any brand. Do NOT use for: single-image generation, video, ad copy, or any non-carousel output format."
 ---
 
 # Styled Carousel
