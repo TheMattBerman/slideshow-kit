@@ -10,11 +10,13 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF' >&2
-Usage: lint_script.sh <script-path> [--brand <slug>] [--brands-root <path>]
+Usage: lint_script.sh <script-path> [--brand <slug>] [--brands-root <path>] [--rival-patterns <json>]
 
   <script-path>   path to the script file to lint
   --brand         optional brand slug; loads brand-voice.md ## Avoid section
-  --brands-root   root for brand workspaces (default: $BRANDS_ROOT or ~/Documents/GitHub/slideshow-brands)
+  --brands-root   root for brand workspaces (default: $SLIDESHOW_BRANDS_ROOT, global config, or ./brands)
+  --rival-patterns  optional runs/<date>/stealads/rival-patterns.json; fails on
+                  any 8+ word run copied from rival ad text (ngram_overlap)
 EOF
   exit 2
 }
@@ -23,18 +25,24 @@ EOF
 
 SCRIPT_PATH="$1"; shift || true
 BRAND=""
-BRANDS_ROOT="${BRANDS_ROOT:-$HOME/Documents/GitHub/slideshow-brands}"
+RIVAL_PATTERNS=""
+# shellcheck disable=SC1091
+source "$(dirname "$0")/_resolve_brands_root.sh"  # sets BRANDS_ROOT (flag below wins)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --brand) BRAND="$2"; shift 2 ;;
     --brands-root) BRANDS_ROOT="$2"; shift 2 ;;
+    --rival-patterns) RIVAL_PATTERNS="$2"; shift 2 ;;
     -h|--help) usage ;;
     *) echo "[ERR] unknown arg: $1" >&2; usage ;;
   esac
 done
 
 [[ ! -f "$SCRIPT_PATH" ]] && { echo "[ERR] not found: $SCRIPT_PATH" >&2; exit 2; }
+if [[ -n "$RIVAL_PATTERNS" && ! -f "$RIVAL_PATTERNS" ]]; then
+  echo "[ERR] rival patterns not found: $RIVAL_PATTERNS" >&2; exit 2
+fi
 
 BRAND_VOICE_PATH=""
 if [[ -n "$BRAND" ]]; then
@@ -44,15 +52,18 @@ fi
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-PYTHONPATH="$REPO_ROOT" python3 - "$SCRIPT_PATH" "$BRAND_VOICE_PATH" <<'PY'
+PYTHONPATH="$REPO_ROOT" python3 - "$SCRIPT_PATH" "$BRAND_VOICE_PATH" "$RIVAL_PATTERNS" <<'PY'
 import sys
 from lib.voice_lint import lint_text
 
 script_path, brand_voice_path = sys.argv[1], (sys.argv[2] or None)
+rival_patterns = sys.argv[3] or None
 with open(script_path) as f:
     text = f.read()
 
-violations = lint_text(text, brand_voice_path=brand_voice_path)
+violations = lint_text(
+    text, brand_voice_path=brand_voice_path, rival_patterns_path=rival_patterns
+)
 if not violations:
     sys.exit(0)
 

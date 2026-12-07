@@ -1,5 +1,7 @@
 # Face-Continuity Diagnostics
 
+> **Historical, not shipped.** These diagnostics ran on 2026-05-04 against the removed social-native-carousel skill, `gpt-image-2` and `gpt-4o-mini`. They are kept as a record of the decision, are not part of the current pipeline, and are not maintained.
+
 One-shot scripts for empirically deciding pipeline architecture before refactoring the kit.
 
 ## 2026-05-04: face_continuity

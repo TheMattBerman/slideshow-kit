@@ -124,12 +124,8 @@ def _read_brand_design(run_dir: str, brand: str) -> str:
             with open(value, encoding="utf-8") as f:
                 return f.read()
 
-    roots = [
-        os.environ.get("SLIDESHOW_BRANDS_ROOT", ""),
-        os.environ.get("BRANDS_ROOT", ""),
-        os.path.join(os.path.expanduser("~"), ".clawd", "brands"),
-        os.path.join(os.path.expanduser("~"), "Documents", "GitHub", "slideshow-brands"),
-    ]
+    from lib.brands_root import resolve_brands_root
+    roots = [resolve_brands_root()]
     for root in roots:
         if not root:
             continue
@@ -314,7 +310,14 @@ def _run_lint_chain(run_dir: str, fields: ConceptFields, flags: Flags) -> int:
     # voice_lint
     if not flags.no_lint:
         from lib.voice_lint import lint_text
-        all_violations.extend(lint_text(script_text))
+        # Optional StealAds hook input (S1): never reuse rival wording.
+        rival = os.path.join(run_dir, "stealads", "rival-patterns.json")
+        all_violations.extend(
+            lint_text(
+                script_text,
+                rival_patterns_path=rival if os.path.isfile(rival) else None,
+            )
+        )
 
     # format_lint
     if not flags.no_format_check:

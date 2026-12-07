@@ -1,6 +1,6 @@
 # Trigger Evals: slideshow-kit
 
-When does the agent invoke the slideshow-kit skill correctly vs wrongly? Each row is a test prompt + expected behavior. Run these by pasting the prompt to your host agent (Claude Code, Codex, OpenClaw, Hermes) and checking the response.
+When does the agent invoke the slideshow-kit skill correctly vs wrongly? Each row is a test prompt + expected behavior. Run these by pasting the prompt to your host agent (Claude Code, Codex, or another SKILL.md-aware agent) and checking the response.
 
 ## Format
 

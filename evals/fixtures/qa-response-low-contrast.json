@@ -1,0 +1,6 @@
+{
+  "transcribed_text": "I wake up with an edge, and you can too.",
+  "scores": {"legibility": 85, "contrast": 60, "text_in_frame": 95, "layout_fit": 85, "artifact_free": 90, "style_fit": 80},
+  "issues": ["light grey text on white background"],
+  "summary": "Text is correct but contrast is weak."
+}

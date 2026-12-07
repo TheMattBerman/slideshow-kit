@@ -8,7 +8,9 @@ Public surface:
     SceneBrief, SceneDirection: NamedTuples for the per-slide output.
     CHARACTER_DRIVEN_TREATMENTS: set of image_treatment strings that opt in.
     SCENE_DIRECTION_SOURCES: ("stage_3", "renderer_fallback").
+    DEFAULT_TEXT_MODEL: "gpt-5.6" via the Responses API, strict json_schema.
     direct_scenes(...): main entry point.
+    scene_direction_matches(sd, roles): staleness check for cached files.
     scene_direction_to_markdown / scene_direction_from_markdown: serialization.
 """
 
@@ -35,7 +37,33 @@ CHARACTER_DRIVEN_TREATMENTS = {"iphone_candid"}
 DIRECT_SCENES_PROMPT_CAP = 2000
 DIRECT_SCENES_CONTEXT_FIELD_CAP = 300
 
-API_URL = "https://api.openai.com/v1/chat/completions"
+API_URL = "https://api.openai.com/v1/responses"
+DEFAULT_TEXT_MODEL = "gpt-5.6"
+REASONING_EFFORT = "low"
+
+# Strict Structured Outputs schema. Strict mode needs every property listed
+# in `required` and additionalProperties: false at every object level.
+SCENE_DIRECTION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["slides"],
+    "properties": {
+        "slides": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["slide_idx", "visual", "tone", "rationale"],
+                "properties": {
+                    "slide_idx": {"type": "integer"},
+                    "visual": {"type": "string"},
+                    "tone": {"type": "string"},
+                    "rationale": {"type": "string"},
+                },
+            },
+        }
+    },
+}
 
 
 class SceneBrief(NamedTuple):
@@ -94,6 +122,17 @@ def scene_direction_from_markdown(md: str) -> SceneDirection:
         for m in slide_re.finditer(md)
     ]
     return SceneDirection(slides=slides, source=source)
+
+
+def scene_direction_matches(sd: SceneDirection, roles) -> bool:
+    """True when a cached SceneDirection lines up with the parsed script:
+    same slide count and the same roles in order (case-insensitive)."""
+    if len(sd.slides) != len(roles):
+        return False
+    return all(
+        (brief.role or "").strip().upper() == (role or "").strip().upper()
+        for brief, role in zip(sd.slides, roles)
+    )
 
 
 def _is_ssl_cert_error(err: BaseException) -> bool:
@@ -155,31 +194,24 @@ def _parse_response_content(
     """Parse the model's response content into a list of slide-visual dicts.
 
     Each dict has keys: slide_idx (int), slot_role (str), visual (str),
-    rationale (str).
+    tone (str), rationale (str).
 
     Raises ValueError on JSON parse failure or schema mismatch.
     """
-    # Some models wrap JSON in markdown fences; strip them.
-    stripped = content.strip()
-    if stripped.startswith("```"):
-        # Drop the first line (``` or ```json) and the trailing ```.
-        lines = stripped.splitlines()
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].strip().startswith("```"):
-            lines = lines[:-1]
-        stripped = "\n".join(lines).strip()
-
     try:
-        data = json.loads(stripped)
-    except json.JSONDecodeError as e:
+        data = json.loads(content)
+    except (TypeError, json.JSONDecodeError) as e:
         raise ValueError(
             f"visual director: response was not valid JSON ({e}). Raw: {content!r}"
         ) from e
 
+    # Strict-schema responses wrap the list as {"slides": [...]}; a bare list
+    # (hand-written fixtures, older Stage 3 output) is accepted too.
+    if isinstance(data, dict) and "slides" in data:
+        data = data["slides"]
     if not isinstance(data, list):
         raise ValueError(
-            f"visual director: expected JSON list, got {type(data).__name__}. "
+            f"visual director: expected a slides list, got {type(data).__name__}. "
             f"Raw: {content!r}"
         )
 
@@ -232,21 +264,48 @@ def _parse_response_content(
     return out
 
 
+def build_responses_payload(system_msg: str, user_msg: str, model: str) -> dict:
+    """Responses API request body with a strict json_schema output format."""
+    return {
+        "model": model,
+        "instructions": system_msg,
+        "input": user_msg,
+        "reasoning": {"effort": REASONING_EFFORT},
+        "text": {
+            "format": {
+                "type": "json_schema",
+                "name": "scene_direction",
+                "strict": True,
+                "schema": SCENE_DIRECTION_SCHEMA,
+            }
+        },
+    }
+
+
+def extract_output_text(payload: dict) -> str:
+    """Pull the text out of a Responses API payload."""
+    if isinstance(payload.get("output_text"), str) and payload["output_text"].strip():
+        return payload["output_text"]
+    chunks = []
+    for item in payload.get("output") or []:
+        if not isinstance(item, dict):
+            continue
+        for part in item.get("content") or []:
+            if isinstance(part, dict) and part.get("type") == "output_text":
+                chunks.append(part.get("text", ""))
+    return "".join(chunks)
+
+
 def _call_openai(
     system_msg: str,
     user_msg: str,
     api_key: str,
     model: str,
 ) -> str:
-    """POST to chat/completions, return the message content string."""
-    body = json.dumps({
-        "model": model,
-        "messages": [
-            {"role": "system", "content": system_msg},
-            {"role": "user", "content": user_msg},
-        ],
-        "temperature": 0.7,
-    }).encode("utf-8")
+    """POST to /v1/responses with a strict schema; return the output text."""
+    if not api_key:
+        raise ValueError("visual director: OPENAI_API_KEY is required")
+    body = json.dumps(build_responses_payload(system_msg, user_msg, model)).encode("utf-8")
 
     req = Request(
         API_URL,
@@ -262,17 +321,20 @@ def _call_openai(
         with _open_with_cert_fallback(req, timeout=120) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
     except HTTPError as e:
+        try:
+            detail = e.read().decode("utf-8", errors="replace")[:1000]
+        except Exception:
+            detail = ""
         raise ValueError(
-            f"visual director: OpenAI HTTPError {e.code}: {e.reason}"
+            f"visual director: OpenAI HTTP {e.code}: {detail or e.reason}"
         ) from e
 
-    try:
-        return payload["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as e:
+    text = extract_output_text(payload)
+    if not text:
         raise ValueError(
-            f"visual director: unexpected response shape: {payload!r}"
-        ) from e
-
+            f"visual director: response had no output text: {str(payload)[:500]}"
+        )
+    return text
 
 
 DIRECT_SCENES_SYSTEM_PROMPT = (
@@ -284,8 +346,9 @@ DIRECT_SCENES_SYSTEM_PROMPT = (
     "- Same person, same wardrobe across slides. Vary pose, expression, "
     "scene, lighting, crop based on what the slide says.\n"
     "- Each scene_brief is 25-45 words. Specific. No abstractions.\n"
-    "- Output strict JSON: list of {\"slide_idx\": <int>, \"visual\": <str>, "
-    "\"tone\": <str>, \"rationale\": <one sentence>}. slide_idx is 0-indexed.\n"
+    "- Output JSON matching the schema: {\"slides\": [{\"slide_idx\": <int>, "
+    "\"visual\": <str>, \"tone\": <str>, \"rationale\": <one sentence>}]}. "
+    "slide_idx is 0-indexed.\n"
     "- Each entry includes a \"tone\" field: one short adjective phrase "
     "(<=20 chars) describing the scene's mood (e.g., \"observational\", "
     "\"punchy\", \"exhausted-but-amused\").\n"
@@ -325,8 +388,8 @@ def _build_direct_scenes_user_message(
     parts.append(slides_block)
     parts.append("")
     parts.append(
-        "Return ONLY a JSON array; one entry per slide above; "
-        "each entry has slide_idx, visual (25-45 words), rationale."
+        "Return one entry per slide above; "
+        "each entry has slide_idx, visual (25-45 words), tone, rationale."
     )
 
     msg = "\n".join(parts)
@@ -341,8 +404,8 @@ def _build_direct_scenes_user_message(
         keep.append(slides_block)
         keep.append("")
         keep.append(
-            "Return ONLY a JSON array; one entry per slide; "
-            "each entry has slide_idx, visual (25-45 words), rationale."
+            "Return one entry per slide; "
+            "each entry has slide_idx, visual (25-45 words), tone, rationale."
         )
         msg = "\n".join(keep)
         if len(msg) > DIRECT_SCENES_PROMPT_CAP:
@@ -364,7 +427,7 @@ def direct_scenes(
     brand_design: str,
     character_profile: Optional[str] = None,
     api_key: str = "",
-    model: str = "gpt-4o-mini",
+    model: str = DEFAULT_TEXT_MODEL,
 ) -> SceneDirection:
     """Generate per-slide scene briefs for a parsed script.
 
@@ -389,15 +452,7 @@ def direct_scenes(
     )
 
     content = _call_openai(DIRECT_SCENES_SYSTEM_PROMPT, user_msg, api_key, model)
-    try:
-        slide_visuals = _parse_response_content(content, parsed_slides)
-    except ValueError:
-        stricter = (
-            DIRECT_SCENES_SYSTEM_PROMPT
-            + "\n\nIMPORTANT: respond with ONLY valid JSON. No markdown, no code fences."
-        )
-        content = _call_openai(stricter, user_msg, api_key, model)
-        slide_visuals = _parse_response_content(content, parsed_slides)
+    slide_visuals = _parse_response_content(content, parsed_slides)
 
     briefs = [
         SceneBrief(

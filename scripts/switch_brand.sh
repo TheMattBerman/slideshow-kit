@@ -9,8 +9,9 @@ fi
 SLUG="$1"
 # shellcheck disable=SC1091
 source "$(dirname "$0")/_resolve_brands_root.sh"
-GLOBAL_CONFIG_DIR="$HOME/.clawd/slideshow-kit"
-GLOBAL_CONFIG="$GLOBAL_CONFIG_DIR/config.json"
+GLOBAL_CONFIG_DIR="$SLIDESHOW_KIT_CONFIG_DIR"
+GLOBAL_CONFIG="$SLIDESHOW_KIT_CONFIG"
+KIT_VERSION="$(cat "$(dirname "$0")/../VERSION" 2>/dev/null || echo unknown)"
 
 if [ ! -d "$BRANDS_ROOT/$SLUG" ]; then
   echo "[FAIL] brand workspace not found: $BRANDS_ROOT/$SLUG" >&2
@@ -20,13 +21,14 @@ fi
 
 mkdir -p "$GLOBAL_CONFIG_DIR"
 if [ ! -f "$GLOBAL_CONFIG" ]; then
-  cat > "$GLOBAL_CONFIG" <<JSON
-{
-  "brands_root": null,
-  "default_brand": "$SLUG",
-  "kit_version": "0.1.0"
-}
-JSON
+  # Carry settings over from the legacy config when it is the only one.
+  LEGACY="$(_slideshow_kit_read_config 2>/dev/null || true)"
+  if [ -n "$LEGACY" ] && [ -f "$LEGACY" ]; then
+    jq --arg s "$SLUG" '.default_brand = $s' "$LEGACY" > "$GLOBAL_CONFIG"
+  else
+    jq -n --arg s "$SLUG" --arg v "$KIT_VERSION" \
+      '{brands_root: null, default_brand: $s, kit_version: $v}' > "$GLOBAL_CONFIG"
+  fi
 else
   tmp="$(mktemp)"
   jq --arg s "$SLUG" '.default_brand = $s' "$GLOBAL_CONFIG" > "$tmp"

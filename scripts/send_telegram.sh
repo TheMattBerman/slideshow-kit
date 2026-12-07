@@ -8,17 +8,22 @@
 #   2  : usage error (missing flags or env)
 #   11 : telegram returned non-ok (HTTP error or {"ok":false})
 #   12 : network/curl failure (could not reach api.telegram.org)
+#
+# The bot token never appears in curl's argv (it would show in `ps`): the URL
+# is passed through `curl --config -` on stdin. parse_mode is omitted by
+# default, so captions containing `_` or `*` are sent as plain text.
 
 set -euo pipefail
 
 CHAT_ID=""
 TEXT=""
 FILES=""
-PARSE_MODE="Markdown"
+PARSE_MODE=""
 
 usage() {
   cat >&2 <<USAGE
-usage: send_telegram.sh --chat-id <id> --text <message> [--files <comma-list>] [--parse-mode <Markdown|HTML>]
+usage: send_telegram.sh --chat-id <id> --text <message> [--files <comma-list>] [--parse-mode <HTML|MarkdownV2|Markdown>]
+       (default: no parse_mode, plain text)
 
 env: TELEGRAM_BOT_TOKEN (required)
 
@@ -46,16 +51,19 @@ if [ -z "$CHAT_ID" ] || [ -z "$TEXT" ]; then
   usage
 fi
 
-API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"
+case "$TELEGRAM_BOT_TOKEN" in
+  *[!A-Za-z0-9:_-]*) echo "[FAIL] TELEGRAM_BOT_TOKEN has unexpected characters" >&2; exit 2 ;;
+esac
 
 # Use --data-urlencode for safe text. Capture body and exit code separately
 # so a network failure (exit != 0) is distinguishable from a 200-with-error-body.
+DATA_ARGS=(--data-urlencode "chat_id=${CHAT_ID}" --data-urlencode "text=${TEXT}")
+if [ -n "$PARSE_MODE" ]; then
+  DATA_ARGS+=(--data-urlencode "parse_mode=${PARSE_MODE}")
+fi
 set +e
-BODY="$(curl -sS \
-  --data-urlencode "chat_id=${CHAT_ID}" \
-  --data-urlencode "text=${TEXT}" \
-  --data-urlencode "parse_mode=${PARSE_MODE}" \
-  "$API")"
+BODY="$(printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" \
+  | curl -sS --config - "${DATA_ARGS[@]}")"
 CURL_RC=$?
 set -e
 

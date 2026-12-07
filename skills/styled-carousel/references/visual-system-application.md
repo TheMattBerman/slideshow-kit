@@ -1,6 +1,6 @@
 # Visual System Application
 
-How to translate a brand's `visual-system.md` into prompt instructions for gpt-image-2.
+How to translate a brand's `visual-system.md` into prompt instructions for the image model (`gpt-image-2.6-flare` by default).
 
 ## What we extract
 
@@ -12,7 +12,7 @@ From `visual-system.md`:
 
 ## Prompt template per slide role
 
-Each generated prompt has SIX blocks. The order matters: gpt-image-2 weights early instructions more.
+Each generated prompt has SIX blocks. The order matters: the image model weights early instructions more.
 
 ```
 1. SLIDE TYPE  ("HOOK slide", "EXAMPLE slide", etc.)

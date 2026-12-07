@@ -6,13 +6,17 @@ calls and no writes outside evals/output/. Pass criteria: every stage emits
 a "pass" status; exit 0.
 
 Stages:
-    1. load_brand_dna             : read fixture brand DNA + config
-    2. filter_trends              : apply perspective filter to fixture trends
-    3. apply_voice_lens           : text-only voice transform per trend
-    4. build_branded_script       : produce a script dict for branded-carousel
-    5. build_social_native_script : produce a script dict for social-native-carousel
-    6. publish_dry_run            : emit post-NN.json payloads (no postiz call)
-    7. log_run                    : write summary.json under evals/output/
+    1. load_brand_dna                          : read fixture brand DNA + config
+    2. filter_trends                           : apply perspective filter to fixture trends
+    3. apply_voice_lens                        : text-only voice transform per trend
+    4. build_styled_script[screenshot_native]  : script dict for a typography style
+    5. build_styled_script[iphone_candid]      : script dict for a character-driven style
+    6. publish_dry_run                         : emit post-NN.json payloads (no postiz call)
+    7. render_dry_run                          : generate_styled_carousel.main() in dry-run
+    8. qa_mock                                 : qa_slides verdicts on fixture model responses
+    9. log_run                                 : write summary.json under evals/output/
+
+summary.json carries no timestamps when EVAL_DETERMINISTIC=1 (the default).
 """
 
 from __future__ import annotations
@@ -138,12 +142,18 @@ def stage_apply_voice_lens(brand: dict, trends: list[dict]) -> list[dict]:
     return out
 
 
-def stage_build_branded_script(brand: dict, lensed: list[dict]) -> list[dict]:
+DETERMINISTIC = os.environ.get("EVAL_DETERMINISTIC", "1") != "0"
+STAGE_TYPE_SCRIPT = "build_styled_script[screenshot_native]"
+STAGE_CANDID_SCRIPT = "build_styled_script[iphone_candid]"
+
+
+def stage_build_type_script(brand: dict, lensed: list[dict]) -> list[dict]:
     out = []
     palette = brand["visual"]["palette"]
     for entry in lensed:
         out.append({
             "format": "branded",
+            "style": "screenshot_native",
             "trend_id": entry["trend_id"],
             "slides": [
                 {"role": "HOOK", "text": entry["hook_options"][1]},
@@ -159,12 +169,13 @@ def stage_build_branded_script(brand: dict, lensed: list[dict]) -> list[dict]:
     return out
 
 
-def stage_build_social_native_script(brand: dict, lensed: list[dict]) -> list[dict]:
+def stage_build_candid_script(brand: dict, lensed: list[dict]) -> list[dict]:
     brand_slug = brand["config"]["brand"]
     out = []
     for entry in lensed:
         out.append({
             "format": "social-native",
+            "style": "iphone_candid",
             "brand": brand_slug,
             "trend_id": entry["trend_id"],
             "character_lock": "30s solo operator at desk, daylight, tired-but-grinning",
@@ -189,7 +200,7 @@ def stage_publish_dry_run(brand: dict, branded: list[dict], native: list[dict], 
         post = {
             "caption": script["slides"][0]["text"] + "\n\n" + script["slides"][-1]["text"],
             "images": [
-                f"{style_name}-slide-{i + 1:02d}-1024x1536.png"
+                f"{style_name}-slide-{i + 1:02d}-1080x1350.png"
                 for i in range(len(script["slides"]))
             ],
             "platforms": ["linkedin", "instagram"]
@@ -210,6 +221,73 @@ def stage_publish_dry_run(brand: dict, branded: list[dict], native: list[dict], 
         "style": style_name,
         "sample_response": sample_resp,
     }
+
+
+def _seed_brand(root: str) -> str:
+    """Copy the fixture DNA into evals/output/brands/<slug> (never ./brands)."""
+    brand_dir = os.path.join(root, "evalbrand")
+    os.makedirs(brand_dir, exist_ok=True)
+    for src, dst in [("brand-voice-fixture.md", "brand-voice.md"),
+                     ("brand-perspective-fixture.md", "brand-perspective.md"),
+                     ("visual-system-fixture.md", "visual-system.md")]:
+        shutil.copy(os.path.join(FIXTURES, src), os.path.join(brand_dir, dst))
+    return brand_dir
+
+
+def stage_render_dry_run(out_dir: str) -> dict:
+    """Run the real renderer in dry-run against the shipped example script."""
+    scripts_dir = os.path.join(KIT_DIR, "skills", "styled-carousel", "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import contextlib
+    import io
+    import generate_styled_carousel as gsc  # type: ignore[import-not-found]
+
+    brands = os.path.join(out_dir, "brands")
+    _seed_brand(brands)
+    render_dir = os.path.join(out_dir, "render")
+    err = io.StringIO()
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+        rc = gsc.main([
+            "--brand", "evalbrand",
+            "--script", os.path.join(KIT_DIR, "examples", "test-script.md"),
+            "--output", render_dir,
+            "--brands-root", brands,
+            "--dry-run",
+        ])
+    if rc != 0:
+        raise RuntimeError(f"render_dry_run exit {rc}: {err.getvalue()[-500:]}")
+    with open(os.path.join(render_dir, "output-log.json")) as f:
+        log = json.load(f)
+    checks = {
+        "model": log.get("model") == "gpt-image-2.6-flare",
+        "native_4x5": log.get("sizes") == ["1088x1360"],
+        "status_dry_run": all(r["status"] == "dry_run" for r in log["slide_results"]),
+    }
+    if not all(checks.values()):
+        raise RuntimeError(f"render_dry_run checks failed: {checks}")
+    return {"images_planned": log["images_planned"], "sizes": log["sizes"], "model": log["model"]}
+
+
+def stage_qa_mock() -> dict:
+    """qa_slides.evaluate() against recorded model responses (no network)."""
+    scripts_dir = os.path.join(KIT_DIR, "skills", "styled-carousel", "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    import qa_slides  # type: ignore[import-not-found]
+
+    expected = "I wake up with an edge, and you can too."
+    outcomes = {}
+    for name, want in [("qa-response-pass.json", "pass"),
+                       ("qa-response-missing-word.json", "fail"),
+                       ("qa-response-low-contrast.json", "fail")]:
+        with open(os.path.join(FIXTURES, name)) as f:
+            resp = json.load(f)
+        got = qa_slides.evaluate(expected, resp)["verdict"]
+        if got != want:
+            raise RuntimeError(f"qa_mock: {name} -> {got}, expected {want}")
+        outcomes[name] = got
+    return {"cases": outcomes}
 
 
 def stage_log_run(out_dir: str, payload: dict) -> str:
@@ -241,35 +319,40 @@ def main() -> int:
         stages["apply_voice_lens"] = {"status": "pass", "count": len(lensed)}
         log("apply_voice_lens", "PASS", f"({len(lensed)} lensed entries)")
 
-        branded = stage_build_branded_script(brand, lensed)
-        stages["build_branded_script"] = {"status": "pass", "count": len(branded)}
-        log("build_branded_script", "PASS", f"({len(branded)} scripts)")
+        branded = stage_build_type_script(brand, lensed)
+        stages[STAGE_TYPE_SCRIPT] = {"status": "pass", "count": len(branded)}
+        log(STAGE_TYPE_SCRIPT, "PASS", f"({len(branded)} scripts)")
 
-        native = stage_build_social_native_script(brand, lensed)
-        stages["build_social_native_script"] = {"status": "pass", "count": len(native)}
-        log("build_social_native_script", "PASS", f"({len(native)} scripts)")
+        native = stage_build_candid_script(brand, lensed)
+        stages[STAGE_CANDID_SCRIPT] = {"status": "pass", "count": len(native)}
+        log(STAGE_CANDID_SCRIPT, "PASS", f"({len(native)} scripts)")
 
         publish = stage_publish_dry_run(brand, branded, native, OUTPUT)
         stages["publish_dry_run"] = {"status": "pass", **publish}
         log("publish_dry_run", "PASS", f"({publish['posts_emitted']} posts emitted)")
 
-        summary_path = stage_log_run(OUTPUT, {
-            "status": "ok",
-            "started_at": started,
-            "ended_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "stages": stages,
-        })
-        stages["log_run"] = {"status": "pass", "path": summary_path}
+        render = stage_render_dry_run(OUTPUT)
+        stages["render_dry_run"] = {"status": "pass", **render}
+        log("render_dry_run", "PASS", f"({render['images_planned']} prompts at {render['sizes'][0]})")
+
+        qa = stage_qa_mock()
+        stages["qa_mock"] = {"status": "pass", **qa}
+        log("qa_mock", "PASS", f"({len(qa['cases'])} fixture verdicts)")
+
+        def summary() -> dict:
+            doc = {"status": "ok", "stages": stages}
+            if not DETERMINISTIC:
+                doc["started_at"] = started
+                doc["ended_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            return doc
+
+        summary_path = stage_log_run(OUTPUT, summary())
+        stages["log_run"] = {"status": "pass", "path": os.path.relpath(summary_path, KIT_DIR)}
         log("log_run", "PASS", summary_path)
 
         # Re-write final summary now that log_run is itself green
         with open(summary_path, "w") as f:
-            json.dump({
-                "status": "ok",
-                "started_at": started,
-                "ended_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                "stages": stages,
-            }, f, indent=2)
+            json.dump(summary(), f, indent=2)
 
     except Exception as exc:
         log("FATAL", "FAIL", str(exc))

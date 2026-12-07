@@ -120,7 +120,9 @@ Use candid phone-style photography.
     assert r.returncode == 0, r.stderr
 
     log = json.loads((out / "output-log.json").read_text())
-    assert log["sizes"] == ["768x1344"]
+    # v0.9.0: exact 9:16 native size, delivered at 1080x1920.
+    assert log["sizes"] == ["1152x2048"]
+    assert log["delivered_sizes"] == ["1080x1920"]
 
 
 def test_auto_provider_uses_codex_native_in_codex_desktop(monkeypatch):
@@ -128,8 +130,17 @@ def test_auto_provider_uses_codex_native_in_codex_desktop(monkeypatch):
     monkeypatch.setenv("CODEX_THREAD_ID", "thread-123")
     monkeypatch.setenv("CODEX_SHELL", "1")
     assert gsc.resolve_generation_provider("auto", dry_run=False) == "codex-native"
-    assert gsc.resolve_generation_provider("api", dry_run=False) == "api"
+    assert gsc.resolve_generation_provider("api", dry_run=False, live=True) == "api"
     assert gsc.resolve_generation_provider("auto", dry_run=True) == "dry-run"
+
+
+def test_api_provider_without_live_is_dry_run(monkeypatch):
+    for var in ("CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "CODEX_THREAD_ID", "CODEX_SHELL"):
+        monkeypatch.delenv(var, raising=False)
+    assert gsc.resolve_generation_provider("api", dry_run=False) == "dry-run"
+    assert gsc.resolve_generation_provider("auto", dry_run=False) == "dry-run"
+    assert gsc.resolve_generation_provider("auto", dry_run=False, live=True) == "api"
+    assert gsc.resolve_generation_provider("codex-native", dry_run=False) == "codex-native"
 
 
 def test_codex_native_provider_writes_handoff_manifest_without_api(tmp_path):

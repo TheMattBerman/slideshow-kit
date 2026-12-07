@@ -4,7 +4,7 @@ Behavioral checklist for live runs. Reviewed manually after a live daily loop. E
 
 ## How to use
 
-1. Run the daily loop live for a brand: `SLIDESHOW_BRAND=<slug> ./scripts/run-daily-loop.sh`
+1. Run the daily loop live for a brand: ask your agent "run today's slideshow loop for <slug>" (the render step passes `--live --yes`).
 2. Open `<brands_root>/<slug>/runs/<today>/`
 3. Walk this checklist and mark PASS/FAIL/N/A per item.
 

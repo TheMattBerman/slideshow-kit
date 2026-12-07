@@ -10,6 +10,9 @@ setup() {
 #!/usr/bin/env bash
 # Mock curl: write request to TMP/curl-args.log, emit canned Telegram response
 echo "$@" >> "${TMP:-/tmp}/curl-args.log"
+case " $* " in
+  *" --config - "*) cat >> "${TMP:-/tmp}/curl-config.log" ;;
+esac
 case "${MOCK_CURL_MODE:-ok}" in
   ok)
     cat <<'JSON'
@@ -57,7 +60,7 @@ teardown() {
 @test "send_telegram.sh hits sendMessage endpoint with chat_id and text" {
   MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "hello bots"
   [ "$status" -eq 0 ]
-  grep -q "sendMessage" "$TMP/curl-args.log"
+  grep -q "sendMessage" "$TMP/curl-config.log"
   grep -q "chat_id=100" "$TMP/curl-args.log"
   grep -q "hello bots" "$TMP/curl-args.log"
 }
@@ -71,4 +74,19 @@ teardown() {
 @test "send_telegram.sh returns 12 on network failure (decoupled)" {
   MOCK_CURL_MODE=network_fail run ./scripts/send_telegram.sh --chat-id 100 --text "hi"
   [ "$status" -eq 12 ]
+}
+
+@test "send_telegram.sh keeps the bot token out of curl argv" {
+  MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "hi"
+  [ "$status" -eq 0 ]
+  if grep -q "test-token-1234" "$TMP/curl-args.log"; then false; fi
+  grep -q "bottest-token-1234/sendMessage" "$TMP/curl-config.log"
+}
+
+@test "send_telegram.sh sends plain text by default (no parse_mode)" {
+  MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "snake_case and *stars*"
+  [ "$status" -eq 0 ]
+  if grep -q "parse_mode" "$TMP/curl-args.log"; then false; fi
+  MOCK_CURL_MODE=ok run ./scripts/send_telegram.sh --chat-id 100 --text "x" --parse-mode HTML
+  grep -q "parse_mode=HTML" "$TMP/curl-args.log"
 }

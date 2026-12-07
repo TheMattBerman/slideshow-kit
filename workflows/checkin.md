@@ -1,6 +1,6 @@
 # Workflow: Daily Check-in
 
-> **Audience:** the host agent (Claude Code, Codex, OpenClaw, Hermes) walking the daily loop. Not user-invocable. Called from `workflows/daily-loop.md` step 3.
+> **Audience:** the host agent (Claude Code, Codex, or another SKILL.md-aware agent) walking the daily loop. Not user-invocable. Called from `workflows/daily-loop.md` step 3.
 
 This workflow asks the brand operator for hot takes on today's trends. It branches on the brand's configured channel and degrades gracefully - Telegram failures NEVER block postiz, postiz failures NEVER block the Telegram alert path (per spec §7.3).
 

@@ -8,33 +8,64 @@ EXIT=0
 check() {
   local level="$1"; local msg="$2"
   echo "[$level] $msg"
-  [ "$level" = "FAIL" ] && EXIT=1
+  if [ "$level" = "FAIL" ]; then EXIT=1; fi
+  return 0
 }
 
 KIT_NAME="slideshow-kit"
 
-# 1. Agent installs
-declare -a INSTALLED=()
+# 1. Skill installs (Claude Code, Codex, or a custom --target via
+#    SLIDESHOW_KIT_SKILLS_DIR).
+installed=0
 for path in "$HOME/.claude/skills/$KIT_NAME" \
-            "$HOME/.codex/skills/$KIT_NAME" \
-            "$HOME/.clawd/skills/$KIT_NAME"; do
-  [ -d "$path" ] && INSTALLED+=("$path")
+            "${CODEX_HOME:-$HOME/.codex}/skills/$KIT_NAME" \
+            "${SLIDESHOW_KIT_SKILLS_DIR:-/nonexistent}/$KIT_NAME"; do
+  if [ -d "$path" ]; then
+    check PASS "installed: $path"
+    installed=1
+  fi
 done
-[ -n "${OPENCLAW_HOME:-}" ] && [ -d "$OPENCLAW_HOME/skills/$KIT_NAME" ] && INSTALLED+=("$OPENCLAW_HOME/skills/$KIT_NAME")
-[ -n "${HERMES_PLUGIN_PATH:-}" ] && [ -d "$HERMES_PLUGIN_PATH/$KIT_NAME" ] && INSTALLED+=("$HERMES_PLUGIN_PATH/$KIT_NAME")
-
-if [ "${#INSTALLED[@]}" -eq 0 ]; then
-  check FAIL "no agent installs detected: run install.sh"
-else
-  for p in "${INSTALLED[@]}"; do check PASS "installed: $p"; done
+if [ "$installed" -eq 0 ]; then
+  check FAIL "no skill installs detected: run ./install.sh (or ./install.sh --codex)"
 fi
 
-# 2. gpt-image-2 key
+# 2. Python runtime + modules
+if command -v python3 >/dev/null 2>&1; then
+  if python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+    check PASS "python3 $(python3 -c 'import platform; print(platform.python_version())')"
+  else
+    check FAIL "python3 >= 3.10 required (found $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null))"
+  fi
+  if python3 -c 'import yaml' 2>/dev/null; then
+    check PASS "PyYAML importable"
+  else
+    check FAIL "PyYAML missing: pip install -r requirements.txt"
+  fi
+  python3 -c 'import PIL' 2>/dev/null \
+    && check PASS "Pillow importable (1080-wide delivery resize)" \
+    || check WARN "Pillow missing: slides are delivered at native size (pip install Pillow)"
+  python3 -c 'import certifi' 2>/dev/null \
+    && check PASS "certifi importable" \
+    || check WARN "certifi missing: no SSL fallback on Python.org installs (pip install certifi)"
+else
+  check FAIL "python3 not found"
+fi
+
+# 3. jq (used by brand, publish and golden scripts)
+if command -v jq >/dev/null 2>&1; then
+  check PASS "jq: $(command -v jq)"
+else
+  check FAIL "jq missing (brew install jq / apt install jq)"
+fi
+
+# 4. OpenAI key + model defaults
 if [ -n "${OPENAI_API_KEY:-}" ]; then
-  check PASS "OPENAI_API_KEY present"
+  check PASS "OPENAI_API_KEY present (live renders still need --live)"
 else
-  check WARN "OPENAI_API_KEY missing: image generation will fail"
+  check WARN "OPENAI_API_KEY missing: dry-runs and codex-native work; --live renders and QA will refuse"
 fi
+models="$(python3 -c "import sys; sys.path.insert(0, '$REPO_ROOT/skills/styled-carousel/scripts'); import openai_images as o, qa_slides as q; print('standard=' + o.MODEL_TIERS['standard'] + ' (default), premium=' + o.MODEL_TIERS['premium'] + ', qa/director=' + q.DEFAULT_QA_MODEL)" 2>/dev/null || true)"
+[ -n "$models" ] && echo "[INFO] image tiers: $models"
 
 # 3. postiz CLI
 if command -v postiz >/dev/null 2>&1; then
@@ -59,19 +90,22 @@ else
   check WARN "TELEGRAM_BOT_TOKEN missing: Telegram check-in disabled (see references/telegram-setup.md)"
 fi
 
-# 5. ImageMagick (required for --mode anchor-chain in social-native-carousel)
-if command -v magick >/dev/null 2>&1 || command -v convert >/dev/null 2>&1; then
-  bin="$(command -v magick || command -v convert)"
-  check PASS "ImageMagick: $bin"
+# 5. Brands root
+ENV_BRANDS_ROOT="${SLIDESHOW_BRANDS_ROOT:-${BRANDS_ROOT:-}}"
+# shellcheck disable=SC1091
+source "$(dirname "$0")/scripts/_resolve_brands_root.sh"
+cfg_root=""
+cfg_file="$(_slideshow_kit_read_config 2>/dev/null || true)"
+if [ -n "$cfg_file" ]; then
+  cfg_root="$(jq -r '.brands_root // empty' "$cfg_file" 2>/dev/null || true)"
+fi
+if [ -z "$ENV_BRANDS_ROOT" ] && [ -z "$cfg_root" ]; then
+  check WARN "brands root is cwd-relative ($BRANDS_ROOT). Skills run from any directory; set SLIDESHOW_BRANDS_ROOT (or brands_root in $SLIDESHOW_KIT_CONFIG)"
 else
-  check WARN "ImageMagick not found"
-  echo "       Required for --mode anchor-chain (the default for social-native-carousel)"
-  echo "       Install: brew install imagemagick"
+  check PASS "brands root: $BRANDS_ROOT"
 fi
 
 # 6. Per-brand health
-# shellcheck disable=SC1091
-source "$(dirname "$0")/scripts/_resolve_brands_root.sh"
 if [ -d "$BRANDS_ROOT" ]; then
   for brand_dir in "$BRANDS_ROOT"/*/; do
     [ -d "$brand_dir" ] || continue

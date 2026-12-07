@@ -3,7 +3,7 @@ set -euo pipefail
 
 # shellcheck disable=SC1091
 source "$(dirname "$0")/_resolve_brands_root.sh"
-GLOBAL_CONFIG="$HOME/.clawd/slideshow-kit/config.json"
+GLOBAL_CONFIG="$(_slideshow_kit_read_config 2>/dev/null || true)"
 
 if [ ! -d "$BRANDS_ROOT" ]; then
   echo "[INFO] no brands found at $BRANDS_ROOT"
@@ -12,7 +12,7 @@ if [ ! -d "$BRANDS_ROOT" ]; then
 fi
 
 DEFAULT=""
-if [ -f "$GLOBAL_CONFIG" ]; then
+if [ -n "$GLOBAL_CONFIG" ] && [ -f "$GLOBAL_CONFIG" ]; then
   DEFAULT="$(jq -r '.default_brand // empty' "$GLOBAL_CONFIG" 2>/dev/null || true)"
 fi
 

@@ -46,9 +46,11 @@ def test_run_py_produces_summary_json():
         "load_brand_dna",
         "filter_trends",
         "apply_voice_lens",
-        "build_branded_script",
-        "build_social_native_script",
+        "build_styled_script[screenshot_native]",
+        "build_styled_script[iphone_candid]",
         "publish_dry_run",
+        "render_dry_run",
+        "qa_mock",
         "log_run",
     ]:
         assert stage in summary["stages"], f"missing stage: {stage}"
@@ -86,3 +88,14 @@ def test_dry_run_images_have_flat_style_prefix():
         assert img.startswith("eval_fixture_style-slide-"), (
             f"image filename '{img}' does not start with 'eval_fixture_style-slide-'"
         )
+
+
+def test_summary_is_deterministic_by_default():
+    for _ in range(2):
+        subprocess.run([sys.executable, RUN_PY], capture_output=True, text=True, cwd=KIT_DIR)
+        with open(os.path.join(OUTPUT_DIR, "summary.json")) as f:
+            text = f.read()
+        assert "started_at" not in text and "ended_at" not in text
+        if _ == 0:
+            first = text
+    assert text == first

@@ -24,8 +24,11 @@ Brand state is **user data**, not kit data. The kit never commits or distributes
 The kit resolves the brands root in this order:
 
 1. `$SLIDESHOW_BRANDS_ROOT` env var (absolute path or starting with `~`)
-2. `brands_root` field in `~/.clawd/slideshow-kit/config.json`
-3. **Default: `./brands/`** (resolved against the directory you invoke scripts from)
+2. `brands_root` field in `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json`
+3. `brands_root` in the pre-0.9 config location (read with a one-line deprecation WARN until 0.10)
+4. **Default: `./brands/`** (resolved against the directory you invoke scripts from)
+
+`--brands-root` flags on individual scripts win over all of these. Because a Claude Code skill can run from any directory, set `SLIDESHOW_BRANDS_ROOT` to an absolute path; `./doctor.sh` WARNs when the root is cwd-relative.
 
 The default puts brand workspaces inside your cloned slideshow-kit repo at `slideshow-kit/brands/<slug>/`. That folder is gitignored, so brand state never lands in commits — but it's discoverable: `open ~/Documents/GitHub/slideshow-kit/brands/<slug>/runs/...` shows you exactly where outputs land.
 
@@ -35,11 +38,11 @@ Power users running multiple tools, or storing brands outside any repo, can pin 
 # Option 1: shell rc
 export SLIDESHOW_BRANDS_ROOT="$HOME/work/brands"
 
-# Option 2: edit ~/.clawd/slideshow-kit/config.json
+# Option 2: edit ${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json
 {
   "brands_root": "~/work/brands",
   "default_brand": "matt",
-  "kit_version": "0.1.0"
+  "kit_version": "0.9.0"
 }
 ```
 
@@ -85,7 +88,7 @@ When a workflow needs to know which brand to use:
 
 1. `--brand <slug>` flag
 2. `$SLIDESHOW_BRAND` env var
-3. `default_brand` in `~/.clawd/slideshow-kit/config.json`
+3. `default_brand` in `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json`
 4. Error: "no brand resolved — pass --brand or set a default"
 
 ## Backing up brand state

@@ -3,6 +3,7 @@
 setup() {
   TEST_HOME="$(mktemp -d)"
   export HOME="$TEST_HOME"
+  unset XDG_CONFIG_HOME  # never read or write the real ~/.config
   export SLIDESHOW_BRANDS_ROOT="$TEST_HOME/brands"
   cd "$BATS_TEST_DIRNAME/.."
 }
@@ -34,14 +35,35 @@ teardown() { rm -rf "$TEST_HOME"; }
   [[ "$output" =~ "matt" ]]
 }
 
-@test "doctor.sh checks for ImageMagick (magick or convert)" {
-    run grep -E "command -v (magick|convert)" doctor.sh
-    [ "$status" -eq 0 ]
+@test "doctor.sh no longer checks for ImageMagick (anchor-chain was removed)" {
+  run grep -Ei "imagemagick|anchor-chain" doctor.sh
+  [ "$status" -ne 0 ]
 }
 
-@test "doctor.sh mentions imagemagick install hint" {
-    run grep -E "brew install imagemagick" doctor.sh
-    [ "$status" -eq 0 ]
+@test "doctor.sh checks python, PyYAML and jq and prints model defaults" {
+  mkdir -p "$HOME/.claude/skills/slideshow-kit"
+  run ./doctor.sh
+  [[ "$output" =~ "PyYAML importable" ]]
+  [[ "$output" =~ "jq:" ]]
+  [[ "$output" =~ "standard=gpt-image-2.6-flare (default), premium=gpt-image-2.6-sunburst" ]]
+  [[ "$output" =~ "[WARN] OPENAI_API_KEY missing" ]]
+}
+
+@test "doctor.sh WARNs when the brands root is cwd-relative" {
+  mkdir -p "$HOME/.claude/skills/slideshow-kit"
+  unset SLIDESHOW_BRANDS_ROOT BRANDS_ROOT
+  run ./doctor.sh
+  [[ "$output" =~ "brands root is cwd-relative" ]]
+  export SLIDESHOW_BRANDS_ROOT="$TEST_HOME/brands"
+  run ./doctor.sh
+  [[ ! "$output" =~ "cwd-relative" ]]
+}
+
+@test "doctor.sh detects a Codex install" {
+  mkdir -p "$HOME/.codex/skills/slideshow-kit"
+  run ./doctor.sh
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "installed: $HOME/.codex/skills/slideshow-kit" ]]
 }
 
 @test "doctor.sh WARNs when brand is autopilot with runs_history < 7" {
@@ -69,7 +91,7 @@ JSON
 {"brand":"old-autopilot","mode":"autopilot","runs_history":42,"postiz":{"integration_ids":["x"]},"checkin":{"channel":"agent","timeout_minutes":30,"telegram_chat_id":null},"formats":["branded"],"lookback_days":7,"posts_per_day":1,"created_on":"2026-04-01"}
 JSON
   run ./doctor.sh
-  ! grep -q "old-autopilot.*autopilot.*runs of history" <<< "$output"
+  if grep -q "old-autopilot.*autopilot.*runs of history" <<< "$output"; then false; fi
 }
 
 @test "doctor.sh does NOT warn when brand is in draft mode regardless of runs_history" {
@@ -83,7 +105,7 @@ JSON
 {"brand":"draft-newbie","mode":"draft","runs_history":0,"postiz":{"integration_ids":["x"]},"checkin":{"channel":"agent","timeout_minutes":30,"telegram_chat_id":null},"formats":["branded"],"lookback_days":7,"posts_per_day":1,"created_on":"2026-05-04"}
 JSON
   run ./doctor.sh
-  ! grep -q "draft-newbie.*autopilot.*runs of history" <<< "$output"
+  if grep -q "draft-newbie.*autopilot.*runs of history" <<< "$output"; then false; fi
 }
 
 @test "doctor.sh warns when a brand has no styles/ dir" {
