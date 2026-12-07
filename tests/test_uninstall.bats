@@ -3,6 +3,7 @@
 setup() {
   TEST_HOME="$(mktemp -d)"
   export HOME="$TEST_HOME"
+  unset XDG_CONFIG_HOME  # never read or write the real ~/.config
   unset CODEX_HOME OPENCLAW_HOME
   mkdir -p "$HOME/.claude/skills/slideshow-kit"
   echo "fake" > "$HOME/.claude/skills/slideshow-kit/SKILL.md"

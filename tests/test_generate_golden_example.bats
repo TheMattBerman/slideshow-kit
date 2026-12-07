@@ -5,6 +5,7 @@ setup() {
   cd "$KIT_DIR"
   TMP="$(mktemp -d)"
   export HOME="$TMP/home"
+  unset XDG_CONFIG_HOME  # never read or write the real ~/.config
   export SLIDESHOW_BRANDS_ROOT="$TMP/brands"
   RUN="$SLIDESHOW_BRANDS_ROOT/acme/runs/2026-12-01"
   mkdir -p "$RUN"

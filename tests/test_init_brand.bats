@@ -3,6 +3,7 @@
 setup() {
   TEST_HOME="$(mktemp -d)"
   export HOME="$TEST_HOME"
+  unset XDG_CONFIG_HOME  # never read or write the real ~/.config
   export SLIDESHOW_BRANDS_ROOT="$TEST_HOME/brands"
   cd "$BATS_TEST_DIRNAME/.."
 }

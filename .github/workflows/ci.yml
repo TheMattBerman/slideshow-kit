@@ -45,6 +45,7 @@ jobs:
       - name: bats
         run: |
           export HOME="$(mktemp -d)"
+          unset XDG_CONFIG_HOME
           npx --yes bats@1.11.0 tests/
 
       - name: evals

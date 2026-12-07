@@ -398,7 +398,7 @@ uv run --no-project --with-requirements requirements-dev.txt --with-requirements
 # or: pip install -r requirements.txt -r requirements-dev.txt && python -m pytest -q tests
 
 # Shell (bats; needs jq and python3 with PyYAML). Use a throwaway HOME.
-HOME="$(mktemp -d)" npx --yes bats@1.11.0 tests/
+env -u XDG_CONFIG_HOME HOME="$(mktemp -d)" npx --yes bats@1.11.0 tests/
 
 # Smoke evals (includes a dry-run render and mocked QA)
 uv run --no-project --with-requirements requirements.txt python evals/run.py

@@ -37,9 +37,11 @@ def _argv0(args, kwargs) -> str:
 
 
 @pytest.fixture(autouse=True)
-def _offline(monkeypatch):
+def _offline(monkeypatch, tmp_path):
     for var in ("OPENAI_API_KEY", "TELEGRAM_BOT_TOKEN", "POSTIZ_API_KEY"):
         monkeypatch.delenv(var, raising=False)
+    # Never read or write the operator's real global config.
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     for var in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"):
         monkeypatch.setenv(var, "http://127.0.0.1:9")
     monkeypatch.delenv("NO_PROXY", raising=False)

@@ -9,6 +9,7 @@ setup() {
   TMP="$(mktemp -d)"
   export TMP
   export HOME="$TMP/home"
+  unset XDG_CONFIG_HOME  # never read or write the real ~/.config
   export SLIDESHOW_BRANDS_ROOT="$TMP/brands"
   mkdir -p "$SLIDESHOW_BRANDS_ROOT/acme"
   cat > "$SLIDESHOW_BRANDS_ROOT/acme/config.json" <<'JSON'
