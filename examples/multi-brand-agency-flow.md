@@ -5,12 +5,15 @@ Three brands, one cron, one operator. This walkthrough shows how an agency runs 
 ## Setup (one-time)
 
 ```bash
+# One absolute brands root for every brand (skills run from any cwd)
+export SLIDESHOW_BRANDS_ROOT="$HOME/slideshow-brands"
+
 # Each brand gets its own workspace
 ./scripts/init_brand.sh acme
 ./scripts/init_brand.sh widget-co
 ./scripts/init_brand.sh the-pet-pantry
 
-# Onboard each one (Plan 2 workflow). For each:
+# Onboard each one (workflows/onboard-brand.md). For each:
 $EDITOR <brands_root>/acme/brand-voice.md
 $EDITOR <brands_root>/acme/brand-perspective.md
 $EDITOR <brands_root>/acme/visual-system.md
@@ -41,7 +44,7 @@ After setup:
 
 ```cron
 # crontab
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && for b in acme widget-co the-pet-pantry; do SLIDESHOW_BRAND=$b ~/bin/my-agent-daily.sh; done >> ~/slideshow-brands/agency-cron.log 2>&1
+0 9 * * * cd ~/.claude/skills/slideshow-kit && for b in acme widget-co the-pet-pantry; do SLIDESHOW_BRAND=$b ~/bin/my-agent-daily.sh; done >> ~/slideshow-brands/agency-cron.log 2>&1
 ```
 
 What happens at 9am:
@@ -51,7 +54,7 @@ What happens at 9am:
          → last30 fetch (3 trends)
          → telegram check-in to #acme-team
          → operator replies "1: agree, 3: lean harder"
-         → branded-carousel produces 6 slides × 2 sizes
+         → styled-carousel renders 6 slides × 2 sizes (--live --yes), text QA passes
          → postiz drafts 1 post (draft mode, day 4 of 7)
          → run logged
 9:08:00  start widget-co
@@ -59,7 +62,8 @@ What happens at 9am:
          → telegram check-in to #widget-co-team. no reply, autopilot at 9:38
          (But other brands keep running: this is sequential not blocked)
          (Day 12: autopilot mode active)
-         → branded + social-native carousels (12 slides total)
+         → two styles via styled-carousel (12 slides total); one slide fails
+           text QA, is rerolled on sunburst, passes
          → postiz schedules at 11:00, 14:00, 17:00
          → run logged
 9:42:00  start the-pet-pantry
@@ -67,7 +71,7 @@ What happens at 9am:
          → telegram down (network blip)
          → fall through to agent-mode prompt, but cron is non-interactive,
            so loop autoassigns autopilot for the day
-         → branded-carousel produces 6 slides
+         → styled-carousel renders 6 slides, qa_status pass
          → postiz drafts 1 post (day 2 of 7)
          → run logged with checkin_status="telegram_failed"
 9:50:00  cron complete
@@ -82,13 +86,13 @@ What happens at 9am:
 Expected per-brand block:
 
 ```
-[PASS] kit installed at /Users/.../slideshow-kit
-[PASS] gpt-image-2 API key present
-[PASS] postiz CLI v2.0.13
-[WARN] last30 skill not found in Codex (PASS in Claude Code)
-[PASS] brand: acme (mode=draft, runs=4, formats=branded, postiz=2 integrations)
-[PASS] brand: widget-co (mode=autopilot, runs=12, formats=branded+social-native, postiz=4 integrations)
-[PASS] brand: the-pet-pantry (mode=draft, runs=2, formats=branded, postiz=2 integrations)
+[PASS] installed: /Users/.../.claude/skills/slideshow-kit
+[PASS] OPENAI_API_KEY present (live renders still need --live)
+[INFO] image tiers: standard=gpt-image-2.6-flare (default), premium=gpt-image-2.6-sunburst, qa/director=gpt-5.6
+[PASS] postiz CLI installed
+[PASS] brand: acme (mode=draft, runs=4)
+[PASS] brand: widget-co (mode=autopilot, runs=12)
+[PASS] brand: the-pet-pantry (mode=draft, runs=2)
 ```
 
 If widget-co had been autopilot at runs_history=4, you'd see:
@@ -134,9 +138,9 @@ The whole morning routine is < 15 minutes for 3 brands. The kit handles the prod
 10+ brands? Run them in parallel with GNU parallel or split crons:
 
 ```cron
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && SLIDESHOW_BRAND=acme ./scripts/run-daily-loop.sh
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && SLIDESHOW_BRAND=widget-co ./scripts/run-daily-loop.sh
+0 9 * * * SLIDESHOW_BRAND=acme ~/bin/my-agent-daily.sh
+0 9 * * * SLIDESHOW_BRAND=widget-co ~/bin/my-agent-daily.sh
 # ...
 ```
 
-Each brand has independent rate-limit envelopes (gpt-image-2 + postiz), so parallel runs are safe up to your API quotas. Watch for postiz rate limits if you exceed ~20 concurrent brands.
+Brands share one OpenAI rate limit (images + QA) and have their own postiz envelopes, so parallel runs are safe up to your API quotas. Watch for postiz rate limits if you exceed ~20 concurrent brands.

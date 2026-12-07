@@ -18,8 +18,8 @@ Slideshow Kit automates the social carousel workflow most teams still run by han
 - **Find the angle** - Turn trend input and operator hot takes into ranked carousel concepts
 - **Write the script** - Draft a format-compliant carousel with hook patterns, close actions, and save-worthy density
 - **Direct the visuals** - Generate per-slide scene briefs before rendering so the image matches the argument
-- **Render the carousel** - Produce style-driven PNG slides through `gpt-image-2` or Codex-native generation
-- **QA the output** - Lint voice, format, word caps, save-worthiness, and render completion
+- **Render the carousel** - Produce style-driven PNG slides through OpenAI GPT Image (`gpt-image-2.6-flare` by default, `sunburst` for rerolls) or Codex-native generation
+- **QA the output** - Lint voice, format, word caps and save-worthiness, then check every rendered slide's text word-for-word and reroll the ones that fail
 - **Package for publishing** - Create local run artifacts, Postiz drafts/schedules, Telegram alerts, and run logs
 
 The result: a repeatable carousel production loop that sounds like the brand, looks like the brand, and leaves behind the artifacts an operator needs to review, rerun, or publish.
@@ -86,7 +86,8 @@ Every run is artifact-backed. The agent is not just producing slides; it is prod
 - `scene-direction.md` - per-slide visual briefs
 - `concept-meta.json` - structured concept and visual metadata
 - `prompts.json` - exact image prompts
-- `output-log.json` - render status, timing, model/provider, and per-slide results
+- `output-log.json` - render status, timing, model/tier/quality, usage, and per-slide results
+- `qa-results.json` - per-image text-render QA verdicts (live runs)
 - `post-NN.json` - publish payloads for Postiz or manual scheduling
 
 That is what makes the workflow recoverable. If a render partially fails, you can see which slide failed. If a concept was weak, you can inspect the score and hook pattern. If a style misses, you can adjust the style system instead of rewriting the whole kit.
@@ -163,7 +164,7 @@ The `styled-carousel` skill merges:
 kit defaults <- brand visual-system.md <- style DESIGN.md/style.yaml
 ```
 
-Then it renders each slide in the requested sizes. In Codex Desktop, `--provider auto` prepares Codex-native generation requests. In shell/API mode, it can call the OpenAI image API.
+Then it renders each slide in the requested sizes. Without `--live`, every run is a dry-run: prompts and logs, no API calls. In Codex Desktop, `--provider auto` prepares Codex-native generation requests. With `--live`, it calls the OpenAI Images API, checks each slide's text, and rerolls failures once on the premium tier.
 
 ### 6. Package And Publish
 
@@ -207,23 +208,27 @@ See `references/formats/README.md` for slot templates and aliases.
 
 ## Quick Start
 
+Neither of the commands below spends money. Live rendering needs an explicit `--live` (step 5).
+
 ### 1. Clone And Install
 
 ```bash
 git clone https://github.com/TheMattBerman/slideshow-kit.git
 cd slideshow-kit
-./install.sh
+pip install -r requirements.txt
+./install.sh            # add --codex for Codex; --dry-run to preview
 ```
 
-`install.sh` copies the kit to `~/.claude/skills/slideshow-kit` (created if missing). Add `--codex` to also install into `${CODEX_HOME:-~/.codex}/skills`, or `--target PATH` for any other agent's skills directory.
+`install.sh` copies the kit to `~/.claude/skills/slideshow-kit` (created if missing). Add `--codex` to also install into `${CODEX_HOME:-~/.codex}/skills`, or `--target PATH` for any other agent's skills directory. `--with-postiz` also installs the Postiz CLI; nothing calls npm without it.
 
-### 2. Check Your Environment
+### 2. Pick Where Brands Live
 
 ```bash
+export SLIDESHOW_BRANDS_ROOT="$HOME/slideshow-brands"   # add to your shell rc
 ./doctor.sh
 ```
 
-The doctor checks agent installs, image-generation keys, Postiz auth, optional Telegram setup, and brand DNA files.
+Skills run from any directory, so give brands an absolute home. The doctor checks installs, Python and PyYAML, jq, the OpenAI key, Postiz auth, optional Telegram setup, and brand DNA files.
 
 ### 3. Create A Brand
 
@@ -231,15 +236,7 @@ The doctor checks agent installs, image-generation keys, Postiz auth, optional T
 ./scripts/init_brand.sh matt
 ```
 
-Then fill the core DNA files:
-
-```bash
-$EDITOR ./brands/matt/brand-voice.md
-$EDITOR ./brands/matt/brand-perspective.md
-$EDITOR ./brands/matt/visual-system.md
-```
-
-Or let the agent onboard the brand from samples:
+Then fill the core DNA files in `$SLIDESHOW_BRANDS_ROOT/matt/`: `brand-voice.md`, `brand-perspective.md` and `visual-system.md`. Or let the agent onboard the brand from samples:
 
 ```text
 Onboard a new brand called `matt`. I'll paste 5-10 of my best social posts.
@@ -248,24 +245,28 @@ Onboard a new brand called `matt`. I'll paste 5-10 of my best social posts.
 ### 4. Render A Dry Run
 
 ```bash
-python skills/styled-carousel/scripts/generate_styled_carousel.py \
+python3 skills/styled-carousel/scripts/generate_styled_carousel.py \
   --brand matt \
   --script examples/test-script.md \
-  --output ./brands/matt/runs/$(date +%F)/ \
+  --output "$SLIDESHOW_BRANDS_ROOT/matt/runs/quickstart/" \
   --dry-run
 ```
 
-Dry run writes prompts and logs without spending image-generation credits.
+This writes `prompts.json`, per-slide prompt files and `output-log.json` at 1080x1350 (4:5). No API calls, no credits.
 
-### 5. Run A Styled Carousel
+### 5. Render For Real (Spends Credits)
 
 ```bash
-python skills/styled-carousel/scripts/generate_styled_carousel.py \
+export OPENAI_API_KEY=sk-...
+python3 skills/styled-carousel/scripts/generate_styled_carousel.py \
   --brand matt \
   --style social_native \
   --script examples/test-snc-script.md \
-  --output ./brands/matt/runs/$(date +%F)/
+  --output "$SLIDESHOW_BRANDS_ROOT/matt/runs/$(date +%F)/" \
+  --live
 ```
+
+`--live` prints the plan (images, model, quality, estimated cost) and asks before the first call. In a non-interactive shell add `--yes`. A 6-slide, one-size carousel on the default `gpt-image-2.6-flare` at `high` quality is roughly $0.90-$1.80 for images, plus a few cents of text QA, plus a premium reroll for any slide that fails QA when `--max-images` leaves room for one. Prices are estimates as of 2026-12-07; check OpenAI's pricing page before large runs.
 
 ---
 
@@ -342,8 +343,9 @@ brands/matt/runs/2026-05-08/
 ├── concept-meta.json
 ├── prompts.json
 ├── output-log.json
-├── social_native-slide-01-1024x1024.png
-├── social_native-slide-02-1024x1024.png
+├── qa-results.json
+├── social_native-slide-01-1080x1350.png
+├── social_native-slide-02-1080x1350.png
 ├── ...
 ├── post-01.json
 └── run-summary.json
@@ -359,11 +361,50 @@ The important part: this is not a black box. Every decision and every render can
 |---|---|---|
 | **Dry run** | None | Brand setup, scripts, prompts, linting, logs |
 | **Codex-native generation** | Codex Desktop image generation | Native request packets and agent-mediated image creation |
-| **OpenAI API rendering** | `OPENAI_API_KEY` | Direct `gpt-image-2` render path, visual director, face/continuity checks where enabled |
+| **OpenAI API rendering** | `OPENAI_API_KEY` + `--live` | `gpt-image-2.6-flare` renders (`sunburst` rerolls), `gpt-5.6` scene director and text-render QA |
 | **Publishing** | Postiz CLI auth | Draft or scheduled carousel posts |
 | **Check-ins / alerts** | Telegram bot token | Optional daily review and failure alerts |
 
-Start with dry runs. Add live rendering only after the script and style are working.
+Start with dry runs. Add live rendering only after the script and style are working. `.env.example` lists the variables.
+
+---
+
+## Models And Cost
+
+| Setting | Default | Options |
+|---|---|---|
+| Tier | `standard` → `gpt-image-2.6-flare` | `--tier premium` → `gpt-image-2.6-sunburst`, or `--model <id>` |
+| Quality | `high` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` (`--quality`) |
+| Complexity | unset (model default) | `low`, `medium`, `high` (`--complexity`) |
+| Aspect | `4:5` → 1088x1360 rendered, 1080x1350 delivered | `1:1` 1088→1080, `9:16` 1152x2048→1080x1920, `16:9` 2048x1152→1920x1080 |
+
+- **Spend gate.** Nothing is billed without `--live` (`--confirm-spend` is a deprecated alias). The run prints a plan and asks; non-interactive runs need `--yes`.
+- **`--max-images`** caps the total images a run may bill, rerolls included. The default is slides × sizes, so rerolls only happen when you raise it. A run that plans more images than the cap refuses before any call.
+- **Text QA.** After each live render, `gpt-5.6` transcribes the slide and scores legibility, framing, contrast and artifacts. Python decides: every word must match the script exactly, and scores must clear the floors (override in a style's `style.yaml` under `qa_floors`). Results go to `qa-results.json`; `--no-qa` skips it.
+- **Rerolls.** A failing slide is rerolled on `gpt-image-2.6-sunburst` with `complexity: high` and a fix note built from the QA findings (`--max-rerolls`, default 1). If you passed `--model`, that model is kept. The rejected image stays on disk as `*.rejected-N.png`. The run exits non-zero if any slide still fails, and the daily loop only builds posts from runs with `qa_status: "pass"`.
+- **Resizing.** Delivered sizes come from a Lanczos resize when Pillow is installed (`requirements-dev.txt`); without Pillow the native render is kept and the log says so.
+- **Cost estimates** in the plan come from built-in price hints dated 2026-12-07. Treat them as a ceiling check, not an invoice.
+
+---
+
+## Running Tests
+
+The tests never touch the network: `tests/conftest.py` blocks sockets and HTTP clients, and every live path is mocked.
+
+```bash
+# Python (pytest, PyYAML, Pillow, certifi)
+uv run --no-project --with-requirements requirements-dev.txt --with-requirements requirements.txt \
+  python -m pytest -q -p no:cacheprovider tests
+# or: pip install -r requirements.txt -r requirements-dev.txt && python -m pytest -q tests
+
+# Shell (bats; needs jq and python3 with PyYAML). Use a throwaway HOME.
+HOME="$(mktemp -d)" npx --yes bats@1.11.0 tests/
+
+# Smoke evals (includes a dry-run render and mocked QA)
+uv run --no-project --with-requirements requirements.txt python evals/run.py
+```
+
+CI (`.github/workflows/ci.yml`) runs the same three plus the legacy-model and platform greps.
 
 ---
 
@@ -393,6 +434,9 @@ slideshow-kit/
 ├── install.sh
 ├── uninstall.sh
 ├── doctor.sh
+├── requirements.txt
+├── requirements-dev.txt
+├── .env.example
 ├── skills/
 │   ├── concept-generator/
 │   └── styled-carousel/
@@ -406,7 +450,8 @@ slideshow-kit/
 │   ├── list_brands.sh
 │   ├── list_styles.sh
 │   ├── publish_postiz.sh
-│   └── send_telegram.sh
+│   ├── send_telegram.sh
+│   └── stealads_hooks.py
 ├── lib/
 ├── references/
 │   ├── formats/

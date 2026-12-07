@@ -2,6 +2,32 @@
 
 Release notes moved out of `README.md` so the README can explain what the kit is, why it exists, and how to run it.
 
+## v0.9.0 - 2.6 image models, spend gate, text QA, Claude Code/Codex installer
+
+Rendering moves off `gpt-image-2`, nothing spends without `--live`, and every live slide's text is checked word-for-word.
+
+- **Images:** new `openai_images.py` client. `gpt-image-2.6-flare` is the default (`--tier standard`); `gpt-image-2.6-sunburst` is `--tier premium` and the reroll model. `--model`, `--quality` (default `high`), `--complexity`. Multipart edits are built in Python (`image[]` refs, optional mask). `gpt_image_2.py` is now a compatibility shim.
+- **Exact sizes:** 4:5 is the default (1088x1360 rendered, 1080x1350 delivered via Pillow Lanczos). 1:1, 9:16 (1152x2048 -> 1080x1920) and 16:9 are supported. `--final-size` refuses a ratio change without `--allow-distort`.
+- **Spend gate:** `--live` is required to call any paid API (`--confirm-spend` still works with a deprecation WARN). A plan line shows images, model, quality and estimated cost; non-interactive runs need `--yes`. `--max-images` caps billed images, rerolls included.
+- **Text QA:** `qa_slides.py` asks `gpt-5.6` (strict JSON schema) to transcribe and score each slide; Python decides by exact word match plus score floors (overridable per style with `qa_floors`). Failures reroll once on Sunburst with a Fix block. Results in `qa-results.json`; `qa_status` in `output-log.json`. The daily loop only posts runs with `qa_status: "pass"`.
+- **Scene director:** `gpt-5.6` through the Responses API with a strict schema (no more Markdown-fence stripping or Chat Completions).
+- **Install:** `install.sh` targets `~/.claude/skills` (created if missing), `--codex`, `--target`, `--dry-run`, opt-in `--with-postiz`. Copies to a staging dir before replacing the old install. OpenClaw/Hermes detection and `openclaw.example.json` are gone; `uninstall.sh --legacy` cleans old installs.
+- **Config:** global config moves to `${XDG_CONFIG_HOME:-~/.config}/slideshow-kit/config.json`. One brands-root resolver for every script. The legacy config path is still read with a WARN until 0.10.
+- **Fixes:** `init_brand.sh --force` keeps brand DNA and config history (`--reset-dna` backs up first); `publish_postiz.sh` refuses autopilot below 7 runs in code and builds captions/logs with jq; `send_telegram.sh` keeps the bot token off argv and defaults to plain text; `generate_golden_example.sh` matches the flat output layout.
+- **StealAds (optional, read-only):** daily-loop Step 3b and `scripts/stealads_hooks.py` turn saved rival-ad patterns into hook input; `voice_lint` fails any 8+ word copy of rival ad text.
+- **Deps declared:** `requirements.txt` (PyYAML) and `requirements-dev.txt` (pytest, certifi, Pillow); `.env.example`. `doctor.sh` FAILs on missing Python 3.10+/PyYAML/jq.
+- **CI:** `.github/workflows/ci.yml` runs pytest, bats, evals and the legacy greps.
+
+Operator actions:
+
+1. Re-install with the new installer: `./uninstall.sh --legacy --yes` (if you installed into `~/.clawd` before), then `./install.sh` (add `--codex` for Codex).
+2. `pip install -r requirements.txt`.
+3. Config moved to `~/.config/slideshow-kit/config.json`. The old path is still read (with a WARN), but move it; `switch_brand.sh` writes the new path. Set `SLIDESHOW_BRANDS_ROOT` to an absolute path.
+4. Pass `--live` to spend. Scripts and crons that relied on the old spend-by-default behavior now dry-run; add `--live --yes` for unattended runs.
+5. `gpt-image-2` is reported to shut down on 2027-02-10. That date comes from a third-party guide, not an OpenAI page; confirm it on OpenAI's deprecations page.
+
+Test growth: 282 pytest -> 400 pytest. 129 bats -> 163 bats. 7 evals -> 9 evals.
+
 ## v0.8.1 - Cleanup + save_filter wired
 
 Patch release. No new features. Closes the deferred reviewer findings from the v0.8.0 ship.

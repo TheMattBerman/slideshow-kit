@@ -168,7 +168,7 @@ candid posts with the same person across slides), build a character bible.
 2. Copy the template:
 
    ```bash
-   cp examples/character-bible-example.md <brands_root>/<slug>/characters/default.md
+   cp examples/character-bible-example.md <brands_root>/<slug>/characters/character-default.md
    ```
 
 3. Fill in the required sections using `examples/character-bible-example.md`
@@ -178,32 +178,12 @@ candid posts with the same person across slides), build a character bible.
 
 4. Add ONE neutral reference photo to `<brands_root>/<slug>/characters/`. PNG, 1024 px or larger on the short edge, no styling, in the brand's typical environment family. Register the filename under `# Reference images` in the character file.
 
-5. Recommended: run the face-continuity diagnostic to pick the right `--mode` for this character:
-
-   ```bash
-   python evals/diagnostics/face_continuity_2026_05_04.py \
-     --brand <slug> \
-     --script <a-5-slide-test-script.md> \
-     --output-root brands/<slug>/runs/$(date +%Y-%m-%d)-diag
-
-   python evals/diagnostics/face_score.py \
-     --dir brands/<slug>/runs/$(date +%Y-%m-%d)-diag/control \
-     --dir brands/<slug>/runs/$(date +%Y-%m-%d)-diag/batch \
-     --dir brands/<slug>/runs/$(date +%Y-%m-%d)-diag/anchor \
-     --output brands/<slug>/runs/$(date +%Y-%m-%d)-diag/face-scores.json
-   ```
-
-   Cost: ~$1.20 OpenAI gpt-image-2 + ~$0.03 gpt-4o-mini scoring.
-
-6. Inspect the 15 PNGs visually + read the score table. The kit default is `anchor-chain`; if a different mode wins for this character, set it in `<brands_root>/<slug>/config.json`:
-
-   ```json
-   {
-     "snc_mode": "per-slide"
-   }
-   ```
-
-   Resolution priority: explicit `--mode` flag > `snc_mode` in config.json > kit default `anchor-chain`.
+5. Historical, not shipped: v0.6 had a face-continuity diagnostic and an
+   `anchor-chain` render mode for the removed social-native-carousel skill. The
+   scripts under `evals/diagnostics/` are kept as a record and are not part of
+   the current pipeline. `styled-carousel` keeps the character consistent from
+   the character file's locked traits and the scene direction; no per-brand
+   mode needs to be chosen.
 
 ### A.7 Default character (for social-native styles)
 

@@ -18,8 +18,10 @@ Common triggers:
 ## `skills/styled-carousel/`
 
 Renders a scripted carousel using the brand visual system plus an optional
-style preset. It resolves design tokens, builds slide prompts, supports dry
-runs, and saves local artifacts for review or publishing.
+style preset. It resolves design tokens, builds slide prompts, renders with
+OpenAI GPT Image (`gpt-image-2.6-flare` by default) only when `--live` is
+passed, checks every slide's text and rerolls failures, and saves local
+artifacts for review or publishing.
 
 Common triggers:
 
@@ -44,7 +46,12 @@ The normal path is:
 2. Generate or provide a script.
 3. Render with `styled-carousel`.
 4. Review local artifacts.
-5. Publish only when the brand mode and operator approval allow it.
+5. Publish only when `qa_status` is `pass` and the brand mode and operator
+   approval allow it.
+
+Optional: if the StealAds connector is available and enabled in the brand's
+`config.json`, daily-loop Step 3b adds rival ad patterns as read-only hook
+input (`scripts/stealads_hooks.py`).
 
 Brand workspaces, style references, and generated run outputs are user data.
 They are intentionally kept out of the public repository.

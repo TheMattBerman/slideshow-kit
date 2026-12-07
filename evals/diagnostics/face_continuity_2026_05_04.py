@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Three-variant face-continuity diagnostic.
+"""HISTORICAL, NOT SHIPPED: 2026-05-04 diagnostic for the removed
+social-native-carousel skill (gpt-image-2 / gpt-4o-mini era). Kept as a record;
+not part of the current pipeline and not maintained.
+
+Three-variant face-continuity diagnostic.
 
 Runs the same script through control / batch / anchor-chain pipelines.
 Saves outputs to <output-root>/{control,batch,anchor}/.

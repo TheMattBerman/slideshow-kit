@@ -8,7 +8,7 @@ daily loop generates one carousel per style per trend per day.
 
 **Style:** a directory under `<brand>/styles/<name>/` containing:
 - `DESIGN.md`: YAML token block + markdown rationale (Google open-source spec)
-- `refs/*.png`: 1-5 visual reference images (loaded into gpt-image-2 image_input)
+- `refs/*.png`: 1-5 visual reference images (sent to the Images API edits endpoint as `image[]` parts)
 
 **Brand layer:** `<brand>/visual-system.md`, also DESIGN.md-shaped. Provides
 brand-default tokens (palette, typography, etc.) that styles inherit unless
@@ -84,7 +84,7 @@ Use `scripts/add_style.sh` internally to scaffold the directory:
 
 Three input modes:
 
-1. **Description only:** the host agent generates DESIGN.md from the prose; synthesizes one visual ref via gpt-image-2 to lock the gestalt.
+1. **Description only:** the host agent generates DESIGN.md from the prose; synthesizes one visual ref via the image model (`gpt-image-2.6-flare`) to lock the gestalt.
 2. **Refs only:** the host agent uses vision on the supplied refs to extract palette, typography grammar, layout pattern, image treatment.
 3. **Both:** description steers, refs anchor. Best results.
 
@@ -145,10 +145,11 @@ The daily loop iterates over `styles_per_day` and produces one carousel per
 ## Per-run override
 
 ```bash
-./scripts/run-daily-loop.sh --brand matt --style social_native
+python3 skills/styled-carousel/scripts/generate_styled_carousel.py \
+  --brand matt --style social_native --script <script.md> --dry-run
 ```
 
-The `--style` flag wins over `default_style` for that single run.
+The `--style` flag wins over `default_style` for that single run. In the daily loop, ask the agent for a style ("run today's loop for matt in social_native").
 
 ## Common errors
 

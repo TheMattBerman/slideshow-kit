@@ -29,9 +29,9 @@ Read `references/live-spend-gating.md`. Apply the rule:
 
 - If `mode == "autopilot"` AND `runs_history < 7`:
   - **Refuse** with: `[FAIL] brand <slug> is in autopilot with only <N> runs of history. Required: 7. Run in draft mode for <7-N> more days, or flip to draft in config.json. See references/live-spend-gating.md.`
-  - Exit non-zero. Do not invoke last30, do not call gpt-image-2, do not call postiz.
+  - Exit non-zero. Do not invoke a trend skill, do not render (no `--live`), do not call postiz.
 
-If gate passes, continue.
+If gate passes, continue. Passing the gate is what allows Step 6 to render with `--live --yes`. `publish_postiz.sh` enforces the same autopilot rule in code (exit 1 below 7 runs), so a skipped Step 2 still cannot schedule posts.
 
 ## Step 3: Invoke `last30` skill
 
@@ -180,9 +180,17 @@ For each style in `styles_per_day`, for each script:
   - `--style <style-name>`
   - `--script <script-path>`
   - `--output $RUNS_DIR/`
+  - `--live --yes` (the loop runs unattended, so `--yes` replaces the interactive confirm; Step 2 is the gate)
+  - optionally `--max-images <N>` to allow QA rerolls (the default budget is slides × sizes, which leaves none)
 
 Output for each (slide x size) lands at `$RUNS_DIR/<style>-slide-NN-<dims>.png`.
-Plus `prompts.json` and `output-log.json` per skill spec.
+Plus `prompts.json`, `output-log.json` and `qa-results.json` per skill spec.
+
+Text QA runs on every live render (see `skills/styled-carousel/SKILL.md` § Text QA). Read `qa_status` from `output-log.json`:
+
+- `pass`: continue to Step 7.
+- `fail`: do not build a post from this run. The skill exits 1; report the failing slides (from `qa-results.json`) in the Telegram alert or session, and keep the run on disk for a manual re-render.
+- `skipped` (QA disabled or not a live API run): only build a post in draft mode, and only after the operator explicitly OKs the slides.
 
 Style resolution at runtime (within the skill):
 
@@ -192,11 +200,11 @@ Style resolution at runtime (within the skill):
 
 Token inheritance: kit defaults <- brand `visual-system.md` (DESIGN.md-shaped) <- style `DESIGN.md`.
 
-Image-generation cost is gated per-skill by brand `mode` (live-spend gate from Step 2).
+Image-generation spend needs `--live`; the loop passes it only after Step 2's gate. Each call is billed at the model and quality shown in the skill's plan line (`gpt-image-2.6-flare`, `high`, by default).
 
 ## Step 7: Build post payloads
 
-For each generated carousel, write a `post-NN.json` to `$RUNS_DIR/`:
+For each generated carousel whose `output-log.json` has `qa_status == "pass"` (or `"skipped"` with an explicit operator OK in draft mode), write a `post-NN.json` to `$RUNS_DIR/`:
 
 ```json
 {
@@ -221,7 +229,7 @@ Invoke:
 ```
 
 - `mode == "draft"` (default): postiz creates draft posts in the postiz UI. Operator approves manually.
-- `mode == "autopilot"`: postiz schedules the post. The wrapper uses `scheduled_for` from `post-NN.json` if present and valid, otherwise `now+5min`.
+- `mode == "autopilot"`: postiz schedules the post. The wrapper uses `scheduled_for` from `post-NN.json` if present and valid, otherwise `now+5min`. The wrapper refuses autopilot with exit 1 when `runs_history < 7`.
 
 Capture exit code:
 - **0**: log success.
@@ -254,16 +262,16 @@ Write `$RUNS_DIR/run-summary.json`:
 
 ## Cron example
 
+The kit ships this workflow as markdown, not a script. Cron starts your agent CLI with a prompt; the wrapper is yours (for example `claude -p "Run today's slideshow loop for $SLIDESHOW_BRAND"` or the `codex exec` equivalent). `~/bin/my-agent-daily.sh` below is a placeholder for it.
+
 Single brand, daily at 09:00 local:
 
 ```cron
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && SLIDESHOW_BRAND=matt ./scripts/run-daily-loop.sh >> <brands_root>/matt/runs/cron.log 2>&1
+0 9 * * * SLIDESHOW_BRANDS_ROOT=$HOME/slideshow-brands SLIDESHOW_BRAND=matt ~/bin/my-agent-daily.sh >> $HOME/slideshow-brands/matt/runs/cron.log 2>&1
 ```
 
 Multi-brand (agency, daily 09:00):
 
 ```cron
-0 9 * * * cd ~/Documents/GitHub/slideshow-kit && for b in $(./scripts/list_brands.sh | awk '{print $1}'); do SLIDESHOW_BRAND=$b ./scripts/run-daily-loop.sh; done
+0 9 * * * cd ~/.claude/skills/slideshow-kit && for b in $(./scripts/list_brands.sh | awk '{print $1}'); do SLIDESHOW_BRAND=$b ~/bin/my-agent-daily.sh; done
 ```
-
-(`scripts/run-daily-loop.sh` is the host-specific wrapper that invokes this markdown workflow against the host's agent CLI. The kit ships only the workflow markdown; the wrapper is host-specific and lives in the user's dotfiles.)

@@ -4,7 +4,8 @@ When the daily loop calls which skill, and why. Read this if you're modifying `w
 
 ## The three composing skills
 
-1. **`last30`** — external (lives in the user's skill kit, not slideshow-kit). Pulls trends from Reddit, X, YouTube, TikTok, Instagram, Hacker News, etc.
+1. **`last30`** (optional) — external trend skill (lives in the user's skill kit, not slideshow-kit). Pulls trends from Reddit, X, YouTube, TikTok, Instagram, Hacker News, etc. If no trend skill is available, the daily loop asks the operator for topics instead.
+   - **StealAds** (optional, read-only) — when the connector is available and enabled in `config.json`, daily-loop Step 3b adds rival ad patterns as hook input (`scripts/stealads_hooks.py`). Never spends credits.
 2. **`branded-carousel`** — internal (slideshow-kit subskill). Generates 6-slide carousels with the brand's locked visual identity (palette, type, layout from `visual-system.md`).
 3. **`social-native-carousel`** — internal (slideshow-kit subskill). Generates iPhone-real candid carousels with character continuity. Reads `brand-voice.md` and visual cues from `visual-system.md` (vibe rules, not strict palette).
 

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Diagnostic-only face-similarity scorer (delegates to production module).
+"""HISTORICAL, NOT SHIPPED: 2026-05-04 diagnostic for the removed
+social-native-carousel skill (gpt-image-2 / gpt-4o-mini era). Kept as a record;
+not part of the current pipeline and not maintained.
+
+Diagnostic-only face-similarity scorer (delegates to production module).
 
 The production scorer lives at:
   skills/social-native-carousel/scripts/score_face_similarity.py

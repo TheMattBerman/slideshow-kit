@@ -8,7 +8,7 @@ Composes brand-DNA-driven carousel generation with optional daily-loop orchestra
 
 ## Hard rules
 
-1. **Live-spend gating.** New brands default to `mode: "draft"` for first 7 daily runs. Image generation never runs without `--confirm-spend` outside of the daily loop's gated flow.
+1. **Live-spend gating.** New brands default to `mode: "draft"` for the first 7 daily runs. Image generation never spends without `--live` (and `--yes` when non-interactive). Rerolls stay inside `--max-images`. Only build posts from runs with `qa_status: "pass"`.
 2. **Save-first.** Generated images get downloaded to local disk immediately. Never reference an ephemeral provider URL as the canonical artifact.
 3. **Decoupling.** Telegram failures never block postiz publishing. Postiz failures never block Telegram alerts.
 4. **No fabrication.** When extracting brand DNA from interviews, never invent specifics the user didn't provide. Use clearly-marked placeholders (`<TODO: confirm with user>`).

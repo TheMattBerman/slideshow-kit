@@ -48,8 +48,8 @@ ui_chrome:
 
 # Output sizes
 
-- LinkedIn carousel: 1024×1536
-- Instagram/LinkedIn feed: 1024×1024
-- Stories/Reels/TikTok: 1024×1792
+- LinkedIn / Instagram carousel (default): 4:5, delivered 1080x1350
+- Square feed: 1:1, delivered 1080x1080
+- Stories/Reels/TikTok: 9:16, delivered 1080x1920
 
-(Override defaults per brand. Drop sizes the brand doesn't publish to. gpt-image-2 requires both dimensions divisible by 16; see references/gpt-image-2-prompting.md for valid sizes.)
+(Drop sizes the brand doesn't publish to. The renderer picks the size from `--sizes`, then the style's `output_size` or `aspect_ratio`, then 4:5. See references/image-model-prompting.md for native render sizes.)
