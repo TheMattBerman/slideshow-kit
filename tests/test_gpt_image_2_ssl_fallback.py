@@ -1,4 +1,4 @@
-"""SSL cert fallback for gpt_image_2.
+"""SSL cert fallback for the image client (openai_images, used by gpt_image_2).
 
 When the system SSL bundle fails verification (common on Python.org
 installs that do not pick up certifi automatically), the helper should
@@ -16,6 +16,7 @@ sys.path.insert(
     os.path.join(os.path.dirname(__file__), "..", "skills", "styled-carousel", "scripts"),
 )
 import gpt_image_2  # type: ignore[reportMissingImports]
+import openai_images  # type: ignore[reportMissingImports]
 
 
 def _make_response():
@@ -30,23 +31,23 @@ def test_is_ssl_cert_error_detects_url_error_wrap():
     from urllib.error import URLError
     inner = ssl.SSLCertVerificationError(1, "CERTIFICATE_VERIFY_FAILED")
     wrapped = URLError(inner)
-    assert gpt_image_2._is_ssl_cert_error(wrapped) is True
+    assert openai_images._is_ssl_cert_error(wrapped) is True
 
 
 def test_is_ssl_cert_error_false_for_other_url_errors():
     from urllib.error import URLError
-    assert gpt_image_2._is_ssl_cert_error(URLError("connection refused")) is False
+    assert openai_images._is_ssl_cert_error(URLError("connection refused")) is False
 
 
 def test_is_ssl_cert_error_detects_bare_ssl_error_str():
     err = ssl.SSLError("CERTIFICATE_VERIFY_FAILED detail")
-    assert gpt_image_2._is_ssl_cert_error(err) is True
+    assert openai_images._is_ssl_cert_error(err) is True
 
 
-@patch.object(gpt_image_2, "HAS_CERTIFI", True)
-@patch.object(gpt_image_2, "certifi", create=True)
-@patch("gpt_image_2.ssl.create_default_context")
-@patch("gpt_image_2.urlopen")
+@patch.object(openai_images, "HAS_CERTIFI", True)
+@patch.object(openai_images, "certifi", create=True)
+@patch("openai_images.ssl.create_default_context")
+@patch("openai_images.urlopen")
 def test_open_with_cert_fallback_retries_with_certifi(
     mock_urlopen, mock_create_ctx, mock_certifi
 ):
@@ -59,7 +60,7 @@ def test_open_with_cert_fallback_retries_with_certifi(
     good = _make_response()
     mock_urlopen.side_effect = [err, good]
 
-    result = gpt_image_2._open_with_cert_fallback(MagicMock(), timeout=30)
+    result = openai_images._open_with_cert_fallback(MagicMock(), timeout=30)
 
     assert result is good
     assert mock_urlopen.call_count == 2
@@ -68,8 +69,8 @@ def test_open_with_cert_fallback_retries_with_certifi(
     assert second_call_kwargs.get("context") is fake_ctx
 
 
-@patch.object(gpt_image_2, "HAS_CERTIFI", False)
-@patch("gpt_image_2.urlopen")
+@patch.object(openai_images, "HAS_CERTIFI", False)
+@patch("openai_images.urlopen")
 def test_open_with_cert_fallback_raises_when_certifi_missing(mock_urlopen):
     from urllib.error import URLError
     inner = ssl.SSLCertVerificationError(1, "CERTIFICATE_VERIFY_FAILED")
@@ -77,25 +78,25 @@ def test_open_with_cert_fallback_raises_when_certifi_missing(mock_urlopen):
     mock_urlopen.side_effect = err
 
     with pytest.raises(URLError):
-        gpt_image_2._open_with_cert_fallback(MagicMock(), timeout=30)
+        openai_images._open_with_cert_fallback(MagicMock(), timeout=30)
 
 
-@patch("gpt_image_2.urlopen")
+@patch("openai_images.urlopen")
 def test_open_with_cert_fallback_passes_through_non_ssl_errors(mock_urlopen):
     from urllib.error import URLError
     err = URLError("connection refused")
     mock_urlopen.side_effect = err
 
     with pytest.raises(URLError):
-        gpt_image_2._open_with_cert_fallback(MagicMock(), timeout=30)
+        openai_images._open_with_cert_fallback(MagicMock(), timeout=30)
     # Should not retry for non-SSL URL errors.
     assert mock_urlopen.call_count == 1
 
 
-@patch.object(gpt_image_2, "HAS_CERTIFI", True)
-@patch.object(gpt_image_2, "certifi", create=True)
-@patch("gpt_image_2.ssl.create_default_context")
-@patch("gpt_image_2.urlopen")
+@patch.object(openai_images, "HAS_CERTIFI", True)
+@patch.object(openai_images, "certifi", create=True)
+@patch("openai_images.ssl.create_default_context")
+@patch("openai_images.urlopen")
 def test_generate_recovers_from_ssl_error(
     mock_urlopen, mock_create_ctx, mock_certifi, tmp_path
 ):
