@@ -18,6 +18,7 @@ layout:
   hero_position: "top"
   density: "high"
 image_treatment: "screenshot_native"
+aspect_ratio: "4:5"
 ui_chrome:
   pill_tags: false
   thread_indicator: true

@@ -398,8 +398,11 @@ EOF
     --dry-run
 
   [ "$status" -eq 0 ]
-  # New v0.7.6 fields must be present
-  grep -q '"slides_completed": 6' "$run_dir/output-log.json"
+  # New v0.7.6 fields must be present. v0.9.0: dry-run entries are
+  # "dry_run", not "ok", and do not count as completed slides.
+  grep -q '"slides_completed": 0' "$run_dir/output-log.json"
+  grep -q '"images_dry_run": 6' "$run_dir/output-log.json"
+  grep -q '"status": "dry_run"' "$run_dir/output-log.json"
   grep -q '"slides_failed": 0' "$run_dir/output-log.json"
   grep -q '"slide_results"' "$run_dir/output-log.json"
 }
@@ -455,7 +458,23 @@ EOF
 **Tone:** observational
 **Scene:** matt at standing desk, late evening lamp warmth, mid-thought.
 
-## Slide 2 (CTA)
+## Slide 2 (REVEAL)
+**Tone:** candid
+**Scene:** over-the-shoulder view of a notebook page.
+
+## Slide 3 (SETUP)
+**Tone:** calm
+**Scene:** desk with two monitors, coffee going cold.
+
+## Slide 4 (EXAMPLES)
+**Tone:** busy
+**Scene:** hands sorting index cards into piles.
+
+## Slide 5 (OUTCOME)
+**Tone:** relieved
+**Scene:** leaning back from the desk, morning light.
+
+## Slide 6 (CTA)
 **Tone:** punchy
 **Scene:** closeup of laptop screen with bookmark icon highlighted.
 EOF
@@ -534,4 +553,24 @@ EOF
     grep -q "source: renderer_fallback" "$run_dir/scene-direction.md"
   fi
   [ -f "$run_dir/output-log.json" ]
+}
+
+@test "styled_carousel: stale scene-direction.md (wrong slide count) is not reused" {
+  brand_dir="$BATS_TMPDIR/brands/staletest"
+  style_dir="$brand_dir/styles/social_native"
+  run_dir="$BATS_TMPDIR/runs/staletest-$$"
+  mkdir -p "$style_dir/refs" "$run_dir"
+  printf -- '---\npalette:\n  background: "#FFFFFF"\n---\n' > "$brand_dir/visual-system.md"
+  printf -- '---\nimage_treatment: "screenshot_native"\n---\n\n# Style: Test\n' > "$style_dir/DESIGN.md"
+  cp "$TMP/script.md" "$run_dir/script.md"
+  printf '# Scene direction (source: stage_3)\n\n## Slide 1 (HOOK)\n**Tone:** x\n**Scene:** y\n' \
+    > "$run_dir/scene-direction.md"
+
+  run python3 skills/styled-carousel/scripts/generate_styled_carousel.py \
+    --brand staletest --brands-root "$BATS_TMPDIR/brands" --style social_native \
+    --script "$run_dir/script.md" --output "$run_dir" --dry-run
+
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "scene-direction.md stale" ]]
+  grep -q '"scene_direction_source": ""' "$run_dir/output-log.json"
 }
