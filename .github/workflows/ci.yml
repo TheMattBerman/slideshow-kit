@@ -1,0 +1,74 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS runs the shell tests under the system bash 3.2.
+        os: [ubuntu-latest, macos-latest]
+    env:
+      OPENAI_API_KEY: ""
+      TELEGRAM_BOT_TOKEN: ""
+      POSTIZ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install jq (macOS)
+        if: runner.os == 'macOS'
+        run: command -v jq || brew install jq
+
+      - name: Install Python deps
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: pytest
+        run: python -m pytest -q -p no:cacheprovider tests
+
+      - name: bats
+        run: |
+          export HOME="$(mktemp -d)"
+          npx --yes bats@1.11.0 tests/
+
+      - name: evals
+        run: python evals/run.py
+
+      - name: legacy model grep
+        run: |
+          if grep -rnE '"gpt-image-2"|gpt-4o|chat/completions' skills lib scripts; then
+            echo "legacy model reference found" >&2
+            exit 1
+          fi
+
+      - name: platform grep
+        run: |
+          hits="$(grep -rniIE 'openclaw|clawd|hermes' --exclude-dir=.git --exclude-dir=__pycache__ . \
+            | grep -vE '^\./(CHANGELOG\.md|lib/hook_patterns\.py|references/hook-patterns\.md|references/concept-patterns/|lib/brands_root\.py|scripts/_brands_root\.py|scripts/_resolve_brands_root\.sh|uninstall\.sh|\.github/workflows/ci\.yml|tests/test_no_openclaw\.bats|tests/test_brands_root\.py|tests/test_brand_management\.bats|tests/test_uninstall\.bats)' \
+            | grep -v 'github.com/TheMattBerman/openclaw-100k-posts-kit' || true)"
+          if [ -n "$hits" ]; then
+            echo "$hits" >&2
+            exit 1
+          fi
+
+      - name: bash -n (all shell scripts)
+        run: |
+          for f in install.sh uninstall.sh doctor.sh scripts/*.sh skills/*/scripts/*.sh; do
+            bash -n "$f"
+          done
