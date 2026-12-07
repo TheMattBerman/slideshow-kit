@@ -1,0 +1,9 @@
+{
+  "results": [
+    {"id": "a1", "hook_type": "Stat-first", "body": "Ninety percent of founders waste their first hire on the wrong role entirely", "run_duration_days": 180, "start_date": "2026-06-01", "still_running": true},
+    {"id": "a2", "hook_type": "Stat-first", "body": "Three numbers every operator should check before Monday", "run_duration_days": 75, "start_date": "2026-09-10"},
+    {"id": "a3", "hook_type": "Founder confession", "body": "I almost shut the company down in March", "run_duration_days": 240, "start_date": "2026-04-02"},
+    {"id": "a4", "body": "Unlabeled ad copy", "run_duration_days": 30, "start_date": "2026-11-01"}
+  ],
+  "truncated": true
+}

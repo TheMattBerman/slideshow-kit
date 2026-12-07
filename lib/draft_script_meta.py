@@ -310,7 +310,14 @@ def _run_lint_chain(run_dir: str, fields: ConceptFields, flags: Flags) -> int:
     # voice_lint
     if not flags.no_lint:
         from lib.voice_lint import lint_text
-        all_violations.extend(lint_text(script_text))
+        # Optional StealAds hook input (S1): never reuse rival wording.
+        rival = os.path.join(run_dir, "stealads", "rival-patterns.json")
+        all_violations.extend(
+            lint_text(
+                script_text,
+                rival_patterns_path=rival if os.path.isfile(rival) else None,
+            )
+        )
 
     # format_lint
     if not flags.no_format_check:
